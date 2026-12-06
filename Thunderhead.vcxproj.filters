@@ -1,0 +1,80 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Solution Explorer layout: your source files in DSP, Samples and GUI (matching the folders in Source),
+     JUCE (not to be edited) in its own folder. -->
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="JUCE">
+      <UniqueIdentifier>{5C2F8A93-1D4E-4B67-A0F9-3E6D7B8C9B01}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="DSP">
+      <UniqueIdentifier>{5C2F8A93-1D4E-4B67-A0F9-3E6D7B8C9B02}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Samples">
+      <UniqueIdentifier>{5C2F8A93-1D4E-4B67-A0F9-3E6D7B8C9B03}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="GUI">
+      <UniqueIdentifier>{5C2F8A93-1D4E-4B67-A0F9-3E6D7B8C9B04}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\Parameters.h" />
+    <ClCompile Include="Source\PluginProcessor.cpp" />
+    <ClInclude Include="Source\PluginProcessor.h" />
+    <ClCompile Include="Source\DSP\DrumEngine.cpp"><Filter>DSP</Filter></ClCompile>
+    <ClInclude Include="Source\DSP\DrumEngine.h"><Filter>DSP</Filter></ClInclude>
+    <ClInclude Include="Source\DSP\PadVoice.h"><Filter>DSP</Filter></ClInclude>
+    <ClInclude Include="Source\Samples\Sample.h"><Filter>Samples</Filter></ClInclude>
+    <ClCompile Include="Source\Samples\SampleBank.cpp"><Filter>Samples</Filter></ClCompile>
+    <ClInclude Include="Source\Samples\SampleBank.h"><Filter>Samples</Filter></ClInclude>
+    <ClCompile Include="Source\GUI\PluginEditor.cpp"><Filter>GUI</Filter></ClCompile>
+    <ClInclude Include="Source\GUI\PluginEditor.h"><Filter>GUI</Filter></ClInclude>
+    <ClCompile Include="Source\GUI\PadButton.cpp"><Filter>GUI</Filter></ClCompile>
+    <ClInclude Include="Source\GUI\PadButton.h"><Filter>GUI</Filter></ClInclude>
+    <ClCompile Include="Source\GUI\Knob.cpp"><Filter>GUI</Filter></ClCompile>
+    <ClInclude Include="Source\GUI\Knob.h"><Filter>GUI</Filter></ClInclude>
+    <ClCompile Include="Source\GUI\Menu.cpp"><Filter>GUI</Filter></ClCompile>
+    <ClInclude Include="Source\GUI\Menu.h"><Filter>GUI</Filter></ClInclude>
+    <ClInclude Include="Source\GUI\DarkLookAndFeel.h"><Filter>GUI</Filter></ClInclude>
+    <ClCompile Include="JUCE\modules\juce_audio_basics\juce_audio_basics.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_audio_devices\juce_audio_devices.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_audio_formats\juce_audio_formats.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_audio_formats\juce_audio_formats_flac_1.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_audio_formats\juce_audio_formats_flac_2.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_audio_formats\juce_audio_formats_ogg.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_audio_formats\juce_audio_formats_opus.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_audio_formats\juce_audio_formats_opusfile.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_audio_processors\juce_audio_processors.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_audio_processors_headless\juce_audio_processors_headless.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_audio_utils\juce_audio_utils.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_core\juce_core.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_core\juce_core_CompilationTime.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_core\juce_core_zlib.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_data_structures\juce_data_structures.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_dsp\juce_dsp.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_events\juce_events.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_Harfbuzz.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libjpg_1.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libjpg_2.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libjpg_3.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libpng.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libwebp_dec.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libwebp_dsp_dec.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libwebp_dsp_dec_avx2.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libwebp_dsp_dec_sse41.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libwebp_dsp_enc.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libwebp_dsp_enc_avx2.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libwebp_dsp_enc_sse41.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libwebp_enc.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libwebp_sharpyuv.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_libwebp_utils.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_lunasvg.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_graphics\juce_graphics_Sheenbidi.c"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_gui_basics\juce_gui_basics.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_gui_basics\juce_gui_basics_2.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_gui_basics\juce_gui_basics_3.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_gui_basics\juce_gui_basics_4.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_gui_basics\juce_gui_basics_5.cpp"><Filter>JUCE</Filter></ClCompile>
+    <ClCompile Include="JUCE\modules\juce_gui_extra\juce_gui_extra.cpp"><Filter>JUCE</Filter></ClCompile>
+  </ItemGroup>
+</Project>

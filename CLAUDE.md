@@ -1,0 +1,110 @@
+# Thunderhead
+
+Sample-based JUCE drum machine (VST3 + standalone) for Windows. Plain Visual Studio solution, no CMake.
+Sister project of Northlight (same layout, conventions and look). README.md has the user-facing guide and the file overview.
+
+## Code structure
+
+- `Source/Parameters.h`: pad count and note mapping (`Pads::`), every parameter ID (`ParamID::`),
+  per-pad IDs built with `padParamID (pad, ParamID::padVolume)` = "pad1Volume", and menu lists (`ChokeGroup`).
+  Always use these, never string literals or bare menu indices.
+- `Source/PluginProcessor`: parameter layout, the audio entry point, plugin state (APVTS state + a `SAMPLES` child with the paths).
+- `Source/Samples/`: `Sample` (one loaded file, immutable, reference counted) and `SampleBank` (per-pad samples,
+  background loading on a 1-thread `ThreadPool`, folder loading, saved paths, status per pad).
+- `Source/DSP/`: `DrumEngine` (MIDI → pad hits, 32 voices, choke groups, sample-accurate events) and `PadVoice`
+  (one-shot playback with Hermite resampling for Tune and sample-rate conversion, 5 ms fade-out for choke/steal).
+- `Source/GUI/`: the editor and its components (`PadButton`, `Knob`, `Menu`, `DarkLookAndFeel`).
+  `Knob`/`Menu` have `attachTo()` so the pad panel can switch to the selected pad's parameters.
+
+Conventions:
+- One class per `.h`/`.cpp` pair, named after the class. Header-only only for small or per-sample code.
+- Includes are written from `Source/`: `#include "DSP/DrumEngine.h"`.
+- A reusable GUI part or DSP block gets its own file instead of growing the editor or engine.
+- New source files must be added to both `Thunderhead.vcxproj` (ItemGroup "Project source")
+  and `Thunderhead.vcxproj.filters` (with the matching DSP/Samples/GUI filter).
+
+## Audio thread (real-time) rules
+
+Everything reached from `processBlock` (engine, voices) runs on the audio thread. There:
+- no memory allocation, no locks, no file I/O or logging, no waiting on or calling into the GUI;
+- allocate and size everything in `prepareToPlay` / `prepare`;
+- read parameters through the cached `std::atomic<float>*` pointers; smooth anything that would click.
+
+Samples cross threads like this (keep it that way):
+- `SampleBank` loads files off the audio thread and publishes a `Sample*` per pad through an atomic.
+  The audio thread only calls `SampleBank::getSample()` and takes a `Sample::Ptr` right away (atomic increment).
+- Replaced samples stay in the bank's pool until no voice holds them and they've been off the pads for 1 s;
+  `releaseUnusedSamples()` frees them on the message thread. The audio thread must never drop the last reference.
+- Everything else in `SampleBank` locks and is for the message thread only.
+
+The GUI changes sound only through parameters (APVTS attachments) and `SampleBank`'s load/clear calls,
+never by touching DSP objects. Clicked pads go through `keyboardState` as MIDI notes.
+Async GUI callbacks (file choosers, popup menus) use `SafePointer`. Follow the existing JUCE code style
+(space before parentheses, braces on their own line, `JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR` in classes).
+
+## Rules that keep DAW projects working
+
+- Never rename a parameter ID or reorder menu choices: projects store IDs and indices.
+  New choices go at the end of their list, in the enum and the names list.
+- Never change the plugin code ("Thdr") or manufacturer code ("Msvn", shared with Northlight) in `Thunderhead.props`.
+- New parameters should default to "off" (e.g. depth/mix 0) so existing projects sound unchanged.
+- Version hints: everything in the first release (1.0.0) has hint 1. After it is tagged, new parameters get hint 2
+  in `ParameterID { id, 2 }` (3 after the next release, and so on); existing ones keep their hint.
+- Version number: `JucePlugin_Version`, `JucePlugin_VersionString` and `JucePlugin_VersionCode`
+  (0xMMmmpp) in `Thunderhead.props`. Bump all three, and tag the commit `vX.Y.Z`, when the user makes a release.
+  Currently 0.1.0 (unreleased).
+- `getTailLengthSeconds()` must cover the longest possible sound after the last note (now: the longest sample at its Tune).
+- The `SAMPLES` state stores absolute paths; missing files must keep their path (saved again unchanged).
+
+## Adding a parameter
+
+1. `ParamID` constant in `Parameters.h` (plus an enum + names if it's a menu). Per-pad: a suffix used with `padParamID()`.
+2. Add it to `createParameterLayout()` in `PluginProcessor.cpp` (per-pad ones in the pad loop/group).
+3. Read it where it's used: fetch its pointer once with `getRawParameter (state, ...)` (in `Parameters.h`),
+   e.g. in the `DrumEngine` constructor.
+4. Add its control in `GUI/PluginEditor` (per-pad: attach it in `selectPad()`) and update the README's section for that panel.
+
+## Building
+
+MSBuild from VS 2026 (also the VS Code tasks in `.vscode/tasks.json`):
+
+    "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" Thunderhead.slnx /m /p:Configuration=Debug /p:Platform=x64 /v:minimal /nologo
+
+Build after every change and keep it free of warnings. The standalone app must be closed before
+building, or linking the .exe fails. Output: `bin\<Config>\Standalone\Thunderhead.exe` and `bin\<Config>\VST3\`.
+
+## Unit tests
+
+`Thunderhead_Tests.vcxproj` builds `bin\<Config>\Tests\Thunderhead_Tests.exe`, a console app using `juce::UnitTest`
+that links the same Thunderhead library as the plugin. Tests live in `Tests/`, one file per area:
+- `SampleBankTests.cpp` (category Samples): formats, stereo/other rates, missing and unreadable files, background loading,
+  newest request wins, folder order/filtering, Load Folder, saved paths round-trip, freeing replaced samples.
+- `EngineTests.cpp` (Engine): exact playback, sample-accurate timing, note mapping, velocity, Volume/Pan/Tune,
+  sample-rate conversion, mono output, choke groups (no click), All Notes Off, 32-voice limit,
+  samples replaced/cleared while playing, Gain, reported tail.
+- `StateTests.cpp` (State): parameters and sample paths round-trip, missing files survive save/load, bad data ignored.
+- `TestHelpers.h`: temp folders, writing test WAV/AIFF/FLAC files, parameter setters, `render()` with hits at
+  sample positions, and measurements (first sound, end, peak, jumps/clicks, differences).
+
+Tests write their samples into a temp folder (`TempFolder`), never into the user's folders.
+
+Run them (Debug, so assertions are on) after every change; exit code 0 and "ALL TESTS PASSED" = pass:
+
+    bin\Debug\Tests\Thunderhead_Tests.exe              (or a category: Samples, Engine, State)
+
+New DSP blocks get their own tests in `Tests/`; new test files go in `Thunderhead_Tests.vcxproj`.
+A failing test is a finding: fix the code (or ask the user about sound/level decisions), don't loosen the test to pass.
+
+## Testing with pluginval
+
+After each feature, run pluginval on the Release VST3 and fix anything it reports:
+
+    & "$env:USERPROFILE\Tools\pluginval.exe" --strictness-level 10 --validate-in-process --output-dir "bin\pluginval" "bin\Release\VST3\Thunderhead.vst3"
+
+Exit code 0 and "SUCCESS" at the end means it passed; the reports land in `bin\pluginval\` (not in git).
+pluginval is at `%USERPROFILE%\Tools\pluginval.exe`, outside the repo. If it's missing, ask the user to install it.
+
+## Working with the user
+
+- Commit and push only when asked. `.vscode/` is in `.gitignore`; keep it out of git.
+- Keep README.md in step with features (one section per panel, knob ranges).
