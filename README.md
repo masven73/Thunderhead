@@ -6,6 +6,25 @@ pan, tune and choke group. Play the A sounds, the B sounds, or both layered, and
 Load a whole folder as a kit in one go, or drop single samples onto the pads.
 Sister project of [Northlight](https://github.com/masven73/Northlight), the synth.
 
+![Thunderhead 1.0.0 with the Acoustic kit](docs/screenshot.png)
+
+## Download
+Ready-built versions for Windows (64-bit) are on the [Releases page](https://github.com/masven73/Thunderhead/releases).
+Nothing else needs installing.
+
+- **VST3:** unzip `Thunderhead-<version>-Windows-VST3.zip` and copy the `Thunderhead.vst3` folder to
+  `C:\Program Files\Common Files\VST3\`, then rescan plugins in your DAW.
+- **Standalone:** unzip `Thunderhead-<version>-Windows-Standalone.zip` and run `Thunderhead.exe`.
+- **Starter kits:** extract `Thunderhead-<version>-Starter-Kits.zip` into `Documents\Thunderhead\Kits` (create the folder if it
+  isn't there). The kits **Acoustic**, **Brushes** and **Electronic** then show up when you click **Kits** at the top of the window.
+  Without them the pads start out empty, ready for your own samples.
+
+The files aren't code-signed, so Windows SmartScreen may warn the first time you run the standalone
+("More info" > "Run anyway").
+
+To check that a download is complete and unchanged, run `Get-FileHash <file>.zip` in PowerShell and compare the number with
+the file's line in `SHA256SUMS.txt` on the release page.
+
 ## Controls
 
 Drag the window's corner to make it bigger or smaller (70 to 200 %). Everything scales together, and a DAW project
@@ -73,7 +92,7 @@ The controls are for the sound that Pad Bank plays. In A+B, choose **A** or **B*
 - **Brushes**: a kit played with brushes, from Swirly Drums. Pads 13-16 have no B sound.
 - **Electronic**: an Arturia DrumBrute Impact, sampled by BREADMACHINE.
 
-The samples aren't in this repository. The script downloads them, except the DrumBrute pack: get `DRUMBRUTE IMPACT.zip`
+They come ready-made with each release (see Download). The samples aren't in this repository. To make the kits yourself, the script downloads them, except the DrumBrute pack: get `DRUMBRUTE IMPACT.zip`
 from [its page](https://breadmachine.itch.io/samples-drumbrute-impact) first and put it in the download folder.
 It needs [uv](https://docs.astral.sh/uv/):
 
@@ -129,7 +148,7 @@ Run it after making kits with the scripts above, which don't level them.
 | `Resources/` | The app icon (`Thunderhead.ico`), built into the standalone .exe by `Thunderhead.rc`, and `MakeIcon.ps1`, which draws it |
 | `CMakeLists.txt`, `.github/workflows/build.yml` | The automatic build on GitHub |
 | `ROADMAP.md` | Plans for future versions |
-| `docs/icon.png` | A preview of the icon |
+| `docs/` | The screenshot and a preview of the icon |
 | `Tools/make_dr660_kits.py` | Makes the Boss DR-660 kits |
 | `Tools/make_starter_kits.py` | Makes the starter kits from CC0 sample packs |
 | `Tools/level_kits.py` | Sets kits to about the same loudness |
@@ -177,6 +196,10 @@ The same program has two tools for comparing kits. `<kit>` is a `.thkit` file or
 
 Release builds link the C++ runtime in (`/MT`, set in `Thunderhead.props`), so they run on any 64-bit
 Windows PC without the Visual C++ Redistributable. Debug builds still use the runtime DLLs.
+
+## Version history
+
+**1.0.0**: first release.
 
 ## ASIO (standalone)
 Options > Audio/MIDI Settings > Audio device type: ASIO, then pick your driver.

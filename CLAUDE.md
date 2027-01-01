@@ -63,9 +63,10 @@ Async GUI callbacks (file choosers, popup menus) use `SafePointer`. Follow the e
   in `ParameterID { id, 2 }` (3 after the next release, and so on); existing ones keep their hint.
 - Version number: `JucePlugin_Version`, `JucePlugin_VersionString` and `JucePlugin_VersionCode`
   (0xMMmmpp) in `Thunderhead.props`. Bump all three, and tag the commit `vX.Y.Z`, when the user makes a release.
-  Currently 0.1.0 (unreleased). Pushing the tag makes the workflow create a draft GitHub release with the zips (the tag must match
+  Currently 1.0.0. Pushing the tag makes the workflow create a draft GitHub release with the zips (the tag must match
   the version, or the build stops); then write the notes (`gh release edit vX.Y.Z --notes-file ...`) and publish it
-  (`--draft=false`) when the user says so.
+  (`--draft=false`) when the user says so. Add `Starter kits.zip` from the user's `Documents\Thunderhead\Kit Packages` to the release by hand as
+  `Thunderhead-X.Y.Z-Starter-Kits.zip`, and its line to `SHA256SUMS.txt`. Never the DR-660, 99Sounds or R-8 kits.
 - `getTailLengthSeconds()` must cover the longest possible sound after the last note (now: the longest sample at its Tune).
 - The `SAMPLES` state stores absolute paths; missing files must keep their path (saved again unchanged).
 

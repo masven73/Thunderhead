@@ -22,14 +22,13 @@ Perhaps later, as a second effect with its own send.
 
 ## When the repository goes public
 
-- From Northlight: `CONTRIBUTING.md`, the issue and pull request templates, and the README's Download section.
-- A screenshot in the README and a preview picture for links to the repository.
+- From Northlight: `CONTRIBUTING.md`, the issue and pull request templates, and a build badge in the README.
+- A preview picture for links to the repository.
 
 ## Perhaps later
 
 - macOS and Linux builds: the code uses nothing Windows-only, but hasn't been built there. Northlight's `build.yml`
   and `CMakeLists.txt` have the parts for them that Thunderhead's leave out.
-- The starter kits as a zip of their own on each release. Never the DR-660, 99Sounds or R-8 samples.
 
 ## Rules for all of these
 
