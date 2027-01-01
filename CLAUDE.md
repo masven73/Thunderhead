@@ -109,6 +109,10 @@ that links the same Thunderhead library as the plugin. Tests live in `Tests/`, o
 - `StateTests.cpp` (State): parameters and sample paths round-trip, missing files survive save/load, the window's scale and limits, bad data ignored.
 - `KitTests.cpp` (Kits): kit files round-trip, next/previous kit, relative paths, missing samples, bad files. With the environment variable
   `THUNDERHEAD_KITS` set to a folder, also loads and plays every kit in it (run after changing `Tools/make_dr660_kits.py` or `Tools/make_starter_kits.py`).
+- `RenderToolTests.cpp` (Tools): the loudness measurement against the BS.1770 reference values, and the tools below.
+- `RenderTool.cpp` is not a test: `--render <kit> <midi file|beat|pads> <out.wav> [paramID=value ...]` plays a kit into a 48 kHz WAV, and
+  `--measure <kit or folder> [out.csv]` lists kits' loudness (`Loudness.h`, LUFS) and peaks. Kits aim at -18 LUFS for the beat with
+  peaks below 0 dBFS (the user's decision, 2027-01-01): run `Tools/level_kits.py` after making or changing kits, before packing them.
 - `TestHelpers.h`: temp folders, writing test WAV/AIFF/FLAC files, parameter setters, `render()` with hits at
   sample positions, and measurements (first sound, end, peak, jumps/clicks, differences).
 
@@ -116,7 +120,7 @@ Tests write their samples into a temp folder (`TempFolder`), never into the user
 
 Run them (Debug, so assertions are on) after every change; exit code 0 and "ALL TESTS PASSED" = pass:
 
-    bin\Debug\Tests\Thunderhead_Tests.exe              (or a category: Samples, Engine, State, Kits)
+    bin\Debug\Tests\Thunderhead_Tests.exe              (or a category: Samples, Engine, State, Kits, Tools)
 
 New DSP blocks get their own tests in `Tests/`; new test files go in `Thunderhead_Tests.vcxproj`.
 A failing test is a finding: fix the code (or ask the user about sound/level decisions), don't loosen the test to pass.

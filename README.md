@@ -100,6 +100,15 @@ won't sound identical to it. The 23 sounds per kit that the DR-660 only plays ov
 
 Only share samples whose licence allows it: the starter kits are fine, the DR-660's aren't.
 
+## Kits about equally loud
+`Tools/level_kits.py` sets all kits in a folder to about the same loudness, so stepping through them doesn't jump in volume.
+It plays a test beat with every kit (`Thunderhead_Tests.exe --measure`, see Tests) and moves the Volume of all its sounds by the
+same amount: to -18 LUFS, or softer where the peaks would reach 0 dBFS. Add `--dry-run` to only see what would change:
+
+    python Tools/level_kits.py bin/Release/Tests/Thunderhead_Tests.exe "<Documents>/Thunderhead/Kits"
+
+Run it after making kits with the scripts above, which don't level them.
+
 ## Files
 | File | What it does |
 |---|---|
@@ -123,6 +132,7 @@ Only share samples whose licence allows it: the starter kits are fine, the DR-66
 | `docs/icon.png` | A preview of the icon |
 | `Tools/make_dr660_kits.py` | Makes the Boss DR-660 kits |
 | `Tools/make_starter_kits.py` | Makes the starter kits from CC0 sample packs |
+| `Tools/level_kits.py` | Sets kits to about the same loudness |
 | `Tools/pack_kits.py` | Packs kits and their samples into one zip |
 
 ## Building
@@ -149,7 +159,17 @@ samples (formats, folders, missing and broken files, background loading, saved p
 the drum engine (notes, timing, velocity, Volume/Pan/Tune, sample-rate conversion, choke groups, voice limit,
 Pad Bank, samples replaced while playing, Gain, reported tail), kit files and the plugin state. "ALL TESTS PASSED" and exit code 0
 means everything passed. Pass a category to run only part of it: `Thunderhead_Tests.exe Engine`
-(or `Samples`, `State`, `Kits`).
+(or `Samples`, `State`, `Kits`, `Tools`).
+
+The same program has two tools for comparing kits. `<kit>` is a `.thkit` file or the name of a kit in `Documents\Thunderhead\Kits`:
+
+    Thunderhead_Tests.exe --render <kit> <midi file|beat|pads> <out.wav> [paramID=value ...]
+    Thunderhead_Tests.exe --measure <kit or folder> [out.csv]
+
+- **--render** plays a MIDI file through a kit into a WAV file. Instead of a MIDI file, `beat` plays a 4-bar test beat
+  and `pads` plays pads 1-16 after each other. Parameters can be changed, such as `padBank=1` (B) or `pad1Volume=-6`.
+- **--measure** plays both through a kit, or all kits in a folder, and lists their loudness (LUFS) and highest peak (dBFS).
+  It doesn't change the kits.
 
 ## Output
 - `bin/<Config>/Standalone/Thunderhead.exe`

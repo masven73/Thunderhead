@@ -3,17 +3,6 @@
 Ideas for Thunderhead, roughly in the order they'd be built. Most can reuse code or experience from its sister project
 [Northlight](https://github.com/masven73/Northlight), named in each entry. Nothing here is promised or has a date.
 
-## Next
-
-### Render tool
-`Thunderhead_Tests.exe --render <kit> <midi file> <out.wav>`: plays a MIDI file through a kit into a WAV file,
-to compare kits, or one kit before and after a change.
-- From Northlight: `Tests/RenderTool.*`.
-
-### Kits about equally loud
-Measure every kit with the render tool and set the levels so that stepping through the kits doesn't jump in volume.
-Northlight's presets aim at about -16 LUFS, with peaks below 0 dBFS. The target for drums is still to be chosen, by ear.
-
 ## Sound
 
 ### Reverb with a send per sound

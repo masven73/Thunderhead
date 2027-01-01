@@ -2,9 +2,14 @@
 // Exit code 0 = all passed, 1 = something failed (details are printed above the summary).
 //
 // Run:  bin\<Config>\Tests\Thunderhead_Tests.exe            all tests
-//       bin\<Config>\Tests\Thunderhead_Tests.exe Engine     only the tests in one category (Samples, Engine, State, Kits)
+//       bin\<Config>\Tests\Thunderhead_Tests.exe Engine     only the tests in one category (Samples, Engine, State, Kits, Tools)
+//       bin\<Config>\Tests\Thunderhead_Tests.exe --render <kit> <midi file|beat|pads> <out.wav> [paramID=value ...]
+//                                                           plays a MIDI file through a kit into a WAV file
+//       bin\<Config>\Tests\Thunderhead_Tests.exe --measure <kit or folder> [out.csv]
+//                                                           how loud kits are (both: see RenderTool.cpp)
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "RenderTool.h"
 
 namespace
 {
@@ -18,16 +23,34 @@ namespace
     };
 }
 
-int main (int argc, char* argv[])
+// Windows gives plain main() its arguments without the letters its code page lacks (a kit's name can have any)
+#if JUCE_WINDOWS
+ static juce::String toString (const wchar_t* argument) { return { argument }; }
+ int wmain (int argc, wchar_t* argv[])
+#else
+ static juce::String toString (const char* argument) { return juce::String::fromUTF8 (argument); }
+ int main (int argc, char* argv[])
+#endif
 {
     // The processor and its parameters need JUCE's message manager
     juce::ScopedJuceInitialiser_GUI juce;
 
+    juce::StringArray args;
+    for (int i = 1; i < argc; ++i)
+        args.add (toString (argv[i]));
+
+    if (args[0] == "--render" || args[0] == "--measure")
+    {
+        const auto tool = args[0];
+        args.remove (0);
+        return tool == "--render" ? RenderTool::render (args) : RenderTool::measure (args);
+    }
+
     ConsoleRunner runner;
     runner.setAssertOnFailure (false);
 
-    if (argc > 1)
-        runner.runTestsInCategory (argv[1]);
+    if (! args.isEmpty())
+        runner.runTestsInCategory (args[0]);
     else
         runner.runAllTests();
 
