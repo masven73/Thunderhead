@@ -1,5 +1,7 @@
 # Thunderhead (JUCE)
 
+[![Build](https://github.com/masven73/Thunderhead/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/masven73/Thunderhead/actions/workflows/build.yml)
+
 A sample-based drum machine for Windows, as a VST3 plugin and a standalone app (with ASIO support).
 16 pads, each holding two sounds (A and B): WAV, AIFF or FLAC files from your disk, each with its own volume,
 pan, tune and choke group. Play the A sounds, the B sounds, or both layered, and save it all as a kit.
@@ -203,6 +205,9 @@ Windows PC without the Visual C++ Redistributable. Debug builds still use the ru
 
 ## ASIO (standalone)
 Options > Audio/MIDI Settings > Audio device type: ASIO, then pick your driver.
+
+## Contributing
+Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 Copyright (C) 2026 Mathias

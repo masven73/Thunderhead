@@ -96,6 +96,12 @@ juce_add_plugin (Thunderhead
     VST3_CATEGORIES Instrument Drum
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/docs/icon.png")
 
+# The app's own icon file, which has more sizes than the one JUCE makes from icon.png
+if (WIN32)
+    get_target_property (iconFile Thunderhead_Standalone JUCE_ICON_FILE)
+    configure_file ("${CMAKE_CURRENT_SOURCE_DIR}/Resources/Thunderhead.ico" "${iconFile}" COPYONLY)
+endif()
+
 file (GLOB_RECURSE sources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Source/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/Source/*.h")

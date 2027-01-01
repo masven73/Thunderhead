@@ -1,0 +1,24 @@
+name: Feature or kit idea
+description: A new control, effect, kit or improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: The feature or kit, and what you'd use it for. ROADMAP.md lists what is already planned.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: How do you do it today?
+      description: Is there a way to get close with the current controls, or does another drum machine do it the way you mean?
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to make this myself in a pull request (see CONTRIBUTING.md)

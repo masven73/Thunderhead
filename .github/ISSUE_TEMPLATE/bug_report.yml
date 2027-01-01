@@ -1,0 +1,52 @@
+name: Bug report
+description: Something doesn't work, sounds wrong or crashes
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The more of this you can fill in, the quicker it can be fixed.
+
+  - type: input
+    id: version
+    attributes:
+      label: Thunderhead version
+      description: In the name of the zip you downloaded, or right-click Thunderhead.exe (or the .vst3 file) > Properties > Details
+      placeholder: 1.0.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: format
+    attributes:
+      label: Plugin or app
+      options:
+        - VST3
+        - Standalone app
+    validations:
+      required: true
+
+  - type: input
+    id: system
+    attributes:
+      label: Windows version and DAW
+      description: Your Windows version, and your DAW (with its version) or the audio interface/driver for the standalone app
+      placeholder: "Windows 11, Cubase 15"
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. The kit or kind of sample file, or a screenshot, helps.
+      placeholder: |
+        1. Load the kit ...
+        2. Play ...
+        3. Expected ..., but ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Does it always happen? Buffer size or sample rate, crash logs, other plugins involved...

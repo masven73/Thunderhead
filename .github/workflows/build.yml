@@ -6,8 +6,6 @@
 # To add the zips to an existing release, run the workflow by hand (Actions > Build > Run workflow)
 # with that tag. Zips the release already has are kept, never replaced. SHA256SUMS.txt (checksums of all
 # the release's zips, also ones added by hand) is written again each time.
-#
-# While the repository is private, builds use the account's free GitHub Actions minutes (Windows counts double).
 name: Build
 
 on:
@@ -19,6 +17,8 @@ on:
       - "**.md"
       - "docs/**"
       - "Tools/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/pull_request_template.md"
   pull_request:
   workflow_dispatch:
     inputs:

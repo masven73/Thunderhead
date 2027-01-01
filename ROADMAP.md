@@ -20,13 +20,10 @@ Soft saturation, and a low-, high- or band-pass filter with Cutoff and Resonance
 Perhaps later, as a second effect with its own send.
 - From Northlight: `DSP/Effects/Delay.*`, which can follow the host's tempo.
 
-## When the repository goes public
-
-- From Northlight: `CONTRIBUTING.md`, the issue and pull request templates, and a build badge in the README.
-- A preview picture for links to the repository.
-
 ## Perhaps later
 
+- The version number in the window's header, as in Northlight, so it's easy to find for bug reports.
+- A preview picture for links to the repository.
 - macOS and Linux builds: the code uses nothing Windows-only, but hasn't been built there. Northlight's `build.yml`
   and `CMakeLists.txt` have the parts for them that Thunderhead's leave out.
 

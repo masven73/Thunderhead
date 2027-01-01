@@ -94,7 +94,7 @@ CMake build (output in `build/`, not in git):
   `C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\`).
 - `.github/workflows/build.yml` builds, tests and runs pluginval on Windows on each push to main (not for changes to only
   docs or `Tools/`), pull requests, tags `v*` and runs started by hand. After a push, check that run (`gh run list`, `gh run view --log-failed`).
-  The repository is private, so runs use the account's free Actions minutes (Windows counts double).
+  The repository is public since 1.0.0 (2027-01-01).
 - `JUCE/` is JUCE 9.0.6 as released, minus `examples/`, `docs/`, the top-level text files except LICENSE.md, and `extras/` other
   than `extras/Build` (which JUCE's CMake needs). Same copy as Northlight's. Don't edit files in it.
 
