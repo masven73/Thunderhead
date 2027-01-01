@@ -4,7 +4,10 @@ namespace
 {
     const juce::Identifier padType      { "PAD" };
     const juce::Identifier padProperty  { "pad" };    // pad number, 1..16
+    const juce::Identifier bankProperty { "bank" };   // "B", or left out for A
     const juce::Identifier pathProperty { "path" };
+    const juce::Identifier kitProperty  { "kit" };
+    const juce::Identifier notesProperty { "notes" };  // all 32 notes, "49 57 53 ..."; left out when they're the default
     const juce::Identifier lastFolderProperty { "lastFolder" };
 
     // A stored path, or File() if it isn't a usable absolute path (File asserts on relative ones)
@@ -17,6 +20,7 @@ namespace
 SampleBank::SampleBank()
 {
     formats.registerBasicFormats();
+    setNotes (getDefaultNotes());
 
     loader = std::make_unique<juce::ThreadPool> (juce::ThreadPoolOptions {}
                                                      .withThreadName ("Thunderhead sample loader")
@@ -34,14 +38,14 @@ SampleBank::~SampleBank()
 }
 
 //==============================================================================
-void SampleBank::loadFile (int pad, const juce::File& file)
+void SampleBank::loadFile (int sound, const juce::File& file)
 {
-    jassert (pad >= 0 && pad < Pads::count);
+    jassert (sound >= 0 && sound < Sounds::count);
     juce::uint32 generation = 0;
 
     {
         const juce::ScopedLock sl (lock);
-        auto& slot = slots[(size_t) pad];
+        auto& slot = slots[(size_t) sound];
         generation = ++slot.generation;
         slot.file = file;
         slot.status = Status::loading;   // the old sample keeps playing until the new one is ready
@@ -50,7 +54,7 @@ void SampleBank::loadFile (int pad, const juce::File& file)
     ++pendingLoads;
     sendChangeMessage();
 
-    loader->addJob ([this, pad, file, generation]
+    loader->addJob ([this, sound, file, generation]
     {
         const bool exists = file.existsAsFile();
         auto sample = exists ? readFile (file) : nullptr;
@@ -59,8 +63,8 @@ void SampleBank::loadFile (int pad, const juce::File& file)
             const juce::ScopedLock sl (lock);
 
             // Skip if the pad changed since (another file, cleared, state restored)
-            if (slots[(size_t) pad].generation == generation)
-                setSlot (pad, file, sample != nullptr ? Status::loaded : (exists ? Status::failed : Status::missing), sample);
+            if (slots[(size_t) sound].generation == generation)
+                setSlot (sound, file, sample != nullptr ? Status::loaded : (exists ? Status::failed : Status::missing), sample);
         }
 
         --pendingLoads;
@@ -68,23 +72,23 @@ void SampleBank::loadFile (int pad, const juce::File& file)
     });
 }
 
-bool SampleBank::loadFileNow (int pad, const juce::File& file)
+bool SampleBank::loadFileNow (int sound, const juce::File& file)
 {
-    jassert (pad >= 0 && pad < Pads::count);
+    jassert (sound >= 0 && sound < Sounds::count);
     const bool exists = file.existsAsFile();
     auto sample = exists ? readFile (file) : nullptr;
 
     {
         const juce::ScopedLock sl (lock);
-        ++slots[(size_t) pad].generation;
-        setSlot (pad, file, sample != nullptr ? Status::loaded : (exists ? Status::failed : Status::missing), sample);
+        ++slots[(size_t) sound].generation;
+        setSlot (sound, file, sample != nullptr ? Status::loaded : (exists ? Status::failed : Status::missing), sample);
     }
 
     sendChangeMessage();
     return sample != nullptr;
 }
 
-int SampleBank::loadFolder (const juce::File& folder)
+int SampleBank::loadFolder (const juce::File& folder, int bank)
 {
     const auto files = findAudioFiles (folder);
 
@@ -92,26 +96,30 @@ int SampleBank::loadFolder (const juce::File& folder)
         return 0;
 
     setLastFolder (folder);
+    setKitName ({});
+    setNotes (getDefaultNotes());
 
     for (int pad = 0; pad < Pads::count; ++pad)
     {
+        const int sound = Sounds::indexOf (pad, bank);
+
         if (pad < files.size())
-            loadFile (pad, files[pad]);
+            loadFile (sound, files[pad]);
         else
-            clearPad (pad);
+            clearSound (sound);
     }
 
     return juce::jmin (files.size(), Pads::count);
 }
 
-void SampleBank::clearPad (int pad)
+void SampleBank::clearSound (int sound)
 {
-    jassert (pad >= 0 && pad < Pads::count);
+    jassert (sound >= 0 && sound < Sounds::count);
 
     {
         const juce::ScopedLock sl (lock);
-        ++slots[(size_t) pad].generation;
-        setSlot (pad, {}, Status::empty, nullptr);
+        ++slots[(size_t) sound].generation;
+        setSlot (sound, {}, Status::empty, nullptr);
     }
 
     sendChangeMessage();
@@ -119,8 +127,8 @@ void SampleBank::clearPad (int pad)
 
 void SampleBank::clearAll()
 {
-    for (int pad = 0; pad < Pads::count; ++pad)
-        clearPad (pad);
+    for (int sound = 0; sound < Sounds::count; ++sound)
+        clearSound (sound);
 }
 
 bool SampleBank::waitUntilLoaded (int timeoutMilliseconds) const
@@ -139,22 +147,22 @@ bool SampleBank::waitUntilLoaded (int timeoutMilliseconds) const
 }
 
 //==============================================================================
-juce::File SampleBank::getFile (int pad) const
+juce::File SampleBank::getFile (int sound) const
 {
     const juce::ScopedLock sl (lock);
-    return slots[(size_t) pad].file;
+    return slots[(size_t) sound].file;
 }
 
-SampleBank::Status SampleBank::getStatus (int pad) const
+SampleBank::Status SampleBank::getStatus (int sound) const
 {
     const juce::ScopedLock sl (lock);
-    return slots[(size_t) pad].status;
+    return slots[(size_t) sound].status;
 }
 
-juce::String SampleBank::getSampleName (int pad) const
+juce::String SampleBank::getSampleName (int sound) const
 {
     const juce::ScopedLock sl (lock);
-    return slots[(size_t) pad].file.getFileNameWithoutExtension();
+    return slots[(size_t) sound].file.getFileNameWithoutExtension();
 }
 
 juce::File SampleBank::getLastFolder() const
@@ -167,6 +175,42 @@ void SampleBank::setLastFolder (const juce::File& folder)
 {
     const juce::ScopedLock sl (lock);
     lastFolder = folder;
+}
+
+juce::String SampleBank::getKitName() const
+{
+    const juce::ScopedLock sl (lock);
+    return kitName;
+}
+
+void SampleBank::setKitName (const juce::String& name)
+{
+    {
+        const juce::ScopedLock sl (lock);
+        kitName = name;
+    }
+
+    sendChangeMessage();
+}
+
+SampleBank::Notes SampleBank::getDefaultNotes()
+{
+    Notes result;
+
+    for (int sound = 0; sound < Sounds::count; ++sound)
+        result[(size_t) sound] = Pads::defaultNote (Sounds::padOf (sound));
+
+    return result;
+}
+
+void SampleBank::setNotes (const Notes& newNotes)
+{
+    const auto defaults = getDefaultNotes();
+
+    for (size_t i = 0; i < newNotes.size(); ++i)
+        notes[i].store (juce::isPositiveAndBelow (newNotes[i], 128) ? newNotes[i] : defaults[i], std::memory_order_relaxed);
+
+    sendChangeMessage();
 }
 
 bool SampleBank::isAudioFile (const juce::File& file)
@@ -213,15 +257,34 @@ juce::ValueTree SampleBank::toValueTree() const
     if (lastFolder != juce::File())
         tree.setProperty (lastFolderProperty, lastFolder.getFullPathName(), nullptr);
 
-    // Missing and unreadable files too, so saving a project on a computer without the samples keeps them
-    for (int pad = 0; pad < Pads::count; ++pad)
+    if (kitName.isNotEmpty())
+        tree.setProperty (kitProperty, kitName, nullptr);
+
+    juce::StringArray noteTexts;
+    bool isDefault = true;
+
+    for (int sound = 0; sound < Sounds::count; ++sound)
     {
-        const auto& file = slots[(size_t) pad].file;
+        noteTexts.add (juce::String (getNote (sound)));
+        isDefault = isDefault && getNote (sound) == Pads::defaultNote (Sounds::padOf (sound));
+    }
+
+    if (! isDefault)
+        tree.setProperty (notesProperty, noteTexts.joinIntoString (" "), nullptr);
+
+    // Missing and unreadable files too, so saving a project on a computer without the samples keeps them
+    for (int sound = 0; sound < Sounds::count; ++sound)
+    {
+        const auto& file = slots[(size_t) sound].file;
 
         if (file != juce::File())
         {
             juce::ValueTree padTree (padType);
-            padTree.setProperty (padProperty, pad + 1, nullptr);
+            padTree.setProperty (padProperty, Sounds::padOf (sound) + 1, nullptr);
+
+            if (Sounds::bankOf (sound) == Sounds::bankB)   // no bank = A
+                padTree.setProperty (bankProperty, Sounds::bankName (Sounds::bankB), nullptr);
+
             padTree.setProperty (pathProperty, file.getFullPathName(), nullptr);
             tree.appendChild (padTree, nullptr);
         }
@@ -233,16 +296,36 @@ juce::ValueTree SampleBank::toValueTree() const
 void SampleBank::restoreFromValueTree (const juce::ValueTree& tree)
 {
     setLastFolder (fileFromPath (tree.getProperty (lastFolderProperty).toString()));
+    setKitName (tree.getProperty (kitProperty).toString());
 
-    for (int pad = 0; pad < Pads::count; ++pad)
+    auto newNotes = getDefaultNotes();
+    const auto noteTexts = juce::StringArray::fromTokens (tree.getProperty (notesProperty).toString(), false);
+
+    if (noteTexts.size() == Sounds::count)
+        for (int sound = 0; sound < Sounds::count; ++sound)
+            newNotes[(size_t) sound] = noteTexts[sound].getIntValue();
+
+    setNotes (newNotes);
+
+    std::array<juce::File, Sounds::count> files;
+
+    for (const auto& padTree : tree)
     {
-        const auto padTree = tree.getChildWithProperty (padProperty, pad + 1);
-        const auto file = fileFromPath (padTree.getProperty (pathProperty).toString());
+        const int pad = (int) padTree.getProperty (padProperty) - 1;
+        const int bank = padTree.getProperty (bankProperty).toString() == Sounds::bankName (Sounds::bankB) ? Sounds::bankB
+                                                                                                        : Sounds::bankA;
+        if (pad >= 0 && pad < Pads::count)
+            files[(size_t) Sounds::indexOf (pad, bank)] = fileFromPath (padTree.getProperty (pathProperty).toString());
+    }
+
+    for (int sound = 0; sound < Sounds::count; ++sound)
+    {
+        const auto& file = files[(size_t) sound];
 
         if (file != juce::File())
-            loadFileNow (pad, file);   // a missing file keeps its path, shown as missing
+            loadFileNow (sound, file);   // a missing file keeps its path, shown as missing
         else
-            clearPad (pad);
+            clearSound (sound);
     }
 }
 
@@ -307,9 +390,9 @@ Sample::Ptr SampleBank::readFile (const juce::File& file) const
     return new Sample (std::move (audio), reader->sampleRate, file.getFileNameWithoutExtension());
 }
 
-void SampleBank::setSlot (int pad, const juce::File& file, Status status, Sample::Ptr sample)
+void SampleBank::setSlot (int sound, const juce::File& file, Status status, Sample::Ptr sample)
 {
-    auto& slot = slots[(size_t) pad];
+    auto& slot = slots[(size_t) sound];
     slot.file = file;
     slot.status = status;
 
@@ -317,6 +400,6 @@ void SampleBank::setSlot (int pad, const juce::File& file, Status status, Sample
     if (sample != nullptr)
         pool.push_back ({ sample, 0 });
 
-    lengths[(size_t) pad].store (sample != nullptr ? sample->getLengthSeconds() : 0.0);
-    current[(size_t) pad].store (sample.get(), std::memory_order_release);
+    lengths[(size_t) sound].store (sample != nullptr ? sample->getLengthSeconds() : 0.0);
+    current[(size_t) sound].store (sample.get(), std::memory_order_release);
 }

@@ -5,16 +5,22 @@ Sister project of Northlight (same layout, conventions and look). README.md has 
 
 ## Code structure
 
-- `Source/Parameters.h`: pad count and note mapping (`Pads::`), every parameter ID (`ParamID::`),
-  per-pad IDs built with `padParamID (pad, ParamID::padVolume)` = "pad1Volume", and menu lists (`ChokeGroup`).
+- `Source/Parameters.h`: pad count and default notes (`Pads::`), every parameter ID (`ParamID::`),
+  per-pad IDs built with `padParamID (pad, ParamID::padVolume)` = "pad1Volume", and menu lists (`ChokeGroup`, `PadBank`).
+  Each pad has an A and a B sound (`Sounds::`, index 0..31 = A sounds, then B sounds). Per-sound IDs come from
+  `soundParamID (sound, ...)`: "pad1Volume" for A, "pad1BVolume" for B. `SampleBank` and the voices use the sound index.
   Always use these, never string literals or bare menu indices.
 - `Source/PluginProcessor`: parameter layout, the audio entry point, plugin state (APVTS state + a `SAMPLES` child with the paths).
 - `Source/Samples/`: `Sample` (one loaded file, immutable, reference counted) and `SampleBank` (per-pad samples,
-  background loading on a 1-thread `ThreadPool`, folder loading, saved paths, status per pad).
-- `Source/DSP/`: `DrumEngine` (MIDI → pad hits, 32 voices, choke groups, sample-accurate events) and `PadVoice`
+  background loading on a 1-thread `ThreadPool`, folder loading, saved paths, status per sound) and `Kit` (`.thkit` files:
+  all samples, notes, per-sound settings and Pad Bank; a new per-sound parameter must be added there too).
+- `Source/DSP/`: `DrumEngine` (MIDI → pad hits, A/B/A+B, 32 voices, choke groups, sample-accurate events) and `PadVoice`
   (one-shot playback with Hermite resampling for Tune and sample-rate conversion, 5 ms fade-out for choke/steal).
-- `Source/GUI/`: the editor and its components (`PadButton`, `Knob`, `Menu`, `DarkLookAndFeel`).
+- `Source/GUI/`: the editor and its components (`PadButton`, `KitMenu`, `ButtonRow`, `Knob`, `Menu`, `DarkLookAndFeel`).
   `Knob`/`Menu` have `attachTo()` so the pad panel can switch to the selected pad's parameters.
+- `Resources/`: the app icon. Change the drawing in `MakeIcon.ps1` and run it
+  (`powershell -ExecutionPolicy Bypass -File Resources\MakeIcon.ps1`); it writes `Thunderhead.ico`, `docs/icon.png` and
+  `Source/GUI/AppIcon.h` (the editor header and title bar), which are never edited by hand.
 
 Conventions:
 - One class per `.h`/`.cpp` pair, named after the class. Header-only only for small or per-sample code.
@@ -32,7 +38,8 @@ Everything reached from `processBlock` (engine, voices) runs on the audio thread
 
 Samples cross threads like this (keep it that way):
 - `SampleBank` loads files off the audio thread and publishes a `Sample*` per pad through an atomic.
-  The audio thread only calls `SampleBank::getSample()` and takes a `Sample::Ptr` right away (atomic increment).
+  The audio thread only calls `SampleBank::getNote()` (an atomic per sound, set by kits, saved in `SAMPLES`)
+  and `getSample()`, and takes a `Sample::Ptr` right away (atomic increment).
 - Replaced samples stay in the bank's pool until no voice holds them and they've been off the pads for 1 s;
   `releaseUnusedSamples()` frees them on the message thread. The audio thread must never drop the last reference.
 - Everything else in `SampleBank` locks and is for the message thread only.
@@ -83,6 +90,8 @@ that links the same Thunderhead library as the plugin. Tests live in `Tests/`, o
   sample-rate conversion, mono output, choke groups (no click), All Notes Off, 32-voice limit,
   samples replaced/cleared while playing, Gain, reported tail.
 - `StateTests.cpp` (State): parameters and sample paths round-trip, missing files survive save/load, bad data ignored.
+- `KitTests.cpp` (Kits): kit files round-trip, next/previous kit, relative paths, missing samples, bad files. With the environment variable
+  `THUNDERHEAD_KITS` set to a folder, also loads and plays every kit in it (run after changing `Tools/make_dr660_kits.py` or `Tools/make_starter_kits.py`).
 - `TestHelpers.h`: temp folders, writing test WAV/AIFF/FLAC files, parameter setters, `render()` with hits at
   sample positions, and measurements (first sound, end, peak, jumps/clicks, differences).
 
@@ -90,7 +99,7 @@ Tests write their samples into a temp folder (`TempFolder`), never into the user
 
 Run them (Debug, so assertions are on) after every change; exit code 0 and "ALL TESTS PASSED" = pass:
 
-    bin\Debug\Tests\Thunderhead_Tests.exe              (or a category: Samples, Engine, State)
+    bin\Debug\Tests\Thunderhead_Tests.exe              (or a category: Samples, Engine, State, Kits)
 
 New DSP blocks get their own tests in `Tests/`; new test files go in `Thunderhead_Tests.vcxproj`.
 A failing test is a finding: fix the code (or ask the user about sound/level decisions), don't loosen the test to pass.

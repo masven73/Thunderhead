@@ -56,6 +56,8 @@
     <ClInclude Include="Source\Samples\Sample.h" />
     <ClCompile Include="Source\Samples\SampleBank.cpp" />
     <ClInclude Include="Source\Samples\SampleBank.h" />
+    <ClCompile Include="Source\Samples\Kit.cpp" />
+    <ClInclude Include="Source\Samples\Kit.h" />
     <!-- GUI -->
     <ClCompile Include="Source\GUI\PluginEditor.cpp" />
     <ClInclude Include="Source\GUI\PluginEditor.h" />
@@ -65,7 +67,12 @@
     <ClInclude Include="Source\GUI\Knob.h" />
     <ClCompile Include="Source\GUI\Menu.cpp" />
     <ClInclude Include="Source\GUI\Menu.h" />
+    <ClCompile Include="Source\GUI\ButtonRow.cpp" />
+    <ClInclude Include="Source\GUI\ButtonRow.h" />
+    <ClCompile Include="Source\GUI\KitMenu.cpp" />
+    <ClInclude Include="Source\GUI\KitMenu.h" />
     <ClInclude Include="Source\GUI\DarkLookAndFeel.h" />
+    <ClInclude Include="Source\GUI\AppIcon.h" />
   </ItemGroup>
 
   <!-- JUCE modules: every .cpp/.c directly inside each module folder (ARA/LV2 and plugin wrappers excluded).

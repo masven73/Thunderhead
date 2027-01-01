@@ -25,7 +25,7 @@ public:
     bool producesMidi() const override          { return false; }
     bool isMidiEffect() const override          { return false; }
 
-    // Hits play to the end of their sample after the last note: the longest sample, at its Tune
+    // Hits play to the end of their sample after the last note: the longest sample (A or B), at its Tune
     double getTailLengthSeconds() const override;
 
     int getNumPrograms() override                               { return 1; }
@@ -47,6 +47,9 @@ public:
     // The pad the editor shows controls for; kept here so it survives closing the editor (not saved)
     int selectedPad = 0;
 
+    // In A+B, the sound of the pad the editor shows controls for (Sounds::Bank); kept here like selectedPad
+    int selectedBank = Sounds::bankA;
+
     // For the editor's pad flashes
     juce::uint32 getHitCount (int pad) const noexcept { return engine.getHitCount (pad); }
 
@@ -58,7 +61,7 @@ private:
 
     DrumEngine engine { apvts, samples };   // after samples: destroyed first, releasing the voices' samples
 
-    std::array<std::atomic<float>*, Pads::count> padTune {};
+    std::array<std::atomic<float>*, Sounds::count> soundTune {};
     std::atomic<float>* gain = nullptr;
     juce::SmoothedValue<float> smoothedGain;
 

@@ -4,19 +4,52 @@
 
 //==============================================================================
 // The 16 pads and the MIDI notes that play them.
-// Pad 1 is note 36 (C1, the General MIDI kick), pad 16 is note 51: the usual drum-pad layout.
+// Without a kit, pad 1 is note 36 and pad 16 is note 51, the usual layout of drum-pad controllers.
+// A kit can give every sound its own note (SampleBank::getNote()).
 namespace Pads
 {
     inline constexpr int count     = 16;
     inline constexpr int firstNote = 36;
 
-    inline constexpr int noteForPad (int pad) noexcept   { return firstNote + pad; }
+    inline constexpr int defaultNote (int pad) noexcept  { return firstNote + pad; }
 
-    // -1 for notes that no pad plays
-    inline constexpr int padForNote (int note) noexcept
+    // "36 C2". The number comes first because programs differ in how they count octaves;
+    // the name uses standard pitch notation, where middle C (60) is C4.
+    inline juce::String noteText (int note)
     {
-        const int pad = note - firstNote;
-        return (pad >= 0 && pad < count) ? pad : -1;
+        return juce::String (note) + " " + juce::MidiMessage::getMidiNoteName (note, true, true, 4);
+    }
+}
+
+//==============================================================================
+// Every pad holds two sounds, A and B, each with its own sample, settings and MIDI note. The Pad Bank setting
+// decides whether the pads play their A sounds, their B sounds, or both at once.
+//
+// Sounds are numbered 0..31: first the A sounds of pads 1-16, then the B sounds.
+namespace Sounds
+{
+    enum Bank { bankA = 0, bankB = 1 };
+
+    inline constexpr int numBanks = 2;
+    inline constexpr int count    = Pads::count * numBanks;
+
+    inline constexpr int indexOf (int pad, int bank) noexcept  { return bank * Pads::count + pad; }
+    inline constexpr int padOf (int sound) noexcept            { return sound % Pads::count; }
+    inline constexpr int bankOf (int sound) noexcept           { return sound / Pads::count; }
+
+    inline juce::String bankName (int bank)                    { return bank == bankB ? "B" : "A"; }
+}
+
+// Pad Bank setting. Projects store the menu index: never reorder, only add at the end.
+namespace PadBank
+{
+    enum Mode { a = 0, b, both, count };
+
+    inline const juce::StringArray names { "A", "B", "A+B" };
+
+    inline constexpr bool plays (int mode, int bank) noexcept
+    {
+        return mode == both || mode == (bank == Sounds::bankB ? b : a);
     }
 }
 
@@ -26,9 +59,11 @@ namespace Pads
 // Never change the text of an ID: DAW projects store parameters by ID.
 namespace ParamID
 {
-    inline constexpr const char* gain = "gain";
+    inline constexpr const char* gain    = "gain";
+    inline constexpr const char* padBank = "padBank";   // PadBank::Mode
 
-    // Per-pad parameters: the full ID is "pad1Volume" ... "pad16Volume", made by padParamID()
+    // Per-pad parameters: the full ID is "pad1Volume" ... "pad16Volume" for the A sounds
+    // and "pad1BVolume" ... "pad16BVolume" for the B sounds, made by padParamID() or soundParamID()
     inline constexpr const char* padVolume = "Volume";
     inline constexpr const char* padPan    = "Pan";
     inline constexpr const char* padTune   = "Tune";
@@ -42,8 +77,15 @@ inline juce::String padParamID (int pad, const char* suffix)
     return "pad" + juce::String (pad + 1) + suffix;
 }
 
+// The same for a sound (0..31, see Sounds::): "pad1Volume" for the A sound of pad 1, "pad1BVolume" for its B sound
+inline juce::String soundParamID (int sound, const char* suffix)
+{
+    return "pad" + juce::String (Sounds::padOf (sound) + 1)
+         + (Sounds::bankOf (sound) == Sounds::bankB ? "B" : "") + suffix;
+}
+
 //==============================================================================
-// Choke groups: hitting a pad silences every pad in the same group (e.g. closed hi-hat stops open hi-hat).
+// Choke groups: hitting a pad silences every sound in the same group (e.g. closed hi-hat stops open hi-hat).
 // Projects store the menu index: never reorder, only add at the end.
 namespace ChokeGroup
 {

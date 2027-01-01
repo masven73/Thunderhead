@@ -7,8 +7,8 @@ ThunderheadProcessor::ThunderheadProcessor()
 {
     gain = getRawParameter (apvts, ParamID::gain);
 
-    for (int pad = 0; pad < Pads::count; ++pad)
-        padTune[(size_t) pad] = getRawParameter (apvts, padParamID (pad, ParamID::padTune));
+    for (int sound = 0; sound < Sounds::count; ++sound)
+        soundTune[(size_t) sound] = getRawParameter (apvts, soundParamID (sound, ParamID::padTune));
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout ThunderheadProcessor::createParameterLayout()
@@ -17,6 +17,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout ThunderheadProcessor::create
     AudioProcessorValueTreeState::ParameterLayout layout;
 
     jassert (ChokeGroup::names.size() == ChokeGroup::count);
+    jassert (PadBank::names.size() == PadBank::count);
 
     const auto dbAttributes = AudioParameterFloatAttributes()
         .withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " dB"; });
@@ -52,32 +53,36 @@ juce::AudioProcessorValueTreeState::ParameterLayout ThunderheadProcessor::create
         });
 
     // Version hint 1: all parameters below are part of the first release
-    for (int pad = 0; pad < Pads::count; ++pad)
+    for (int sound = 0; sound < Sounds::count; ++sound)
     {
-        const auto padName = "Pad " + String (pad + 1);
-        auto group = std::make_unique<AudioProcessorParameterGroup> ("pad" + String (pad + 1), padName, " | ");
+        const bool isB = Sounds::bankOf (sound) == Sounds::bankB;
+        const auto padName = "Pad " + String (Sounds::padOf (sound) + 1) + (isB ? " B" : "");
+        auto group = std::make_unique<AudioProcessorParameterGroup> (soundParamID (sound, ""), padName, " | ");
 
-        group->addChild (std::make_unique<AudioParameterFloat> (ParameterID { padParamID (pad, ParamID::padVolume), 1 },
+        group->addChild (std::make_unique<AudioParameterFloat> (ParameterID { soundParamID (sound, ParamID::padVolume), 1 },
                                                                 padName + " Volume",
                                                                 NormalisableRange<float> (PadVolume::minDb, PadVolume::maxDb, 0.1f, 2.0f),
                                                                 0.0f, volumeAttributes));
 
-        group->addChild (std::make_unique<AudioParameterFloat> (ParameterID { padParamID (pad, ParamID::padPan), 1 },
+        group->addChild (std::make_unique<AudioParameterFloat> (ParameterID { soundParamID (sound, ParamID::padPan), 1 },
                                                                 padName + " Pan",
                                                                 NormalisableRange<float> (-1.0f, 1.0f, 0.01f),
                                                                 0.0f, panAttributes));
 
-        group->addChild (std::make_unique<AudioParameterFloat> (ParameterID { padParamID (pad, ParamID::padTune), 1 },
+        group->addChild (std::make_unique<AudioParameterFloat> (ParameterID { soundParamID (sound, ParamID::padTune), 1 },
                                                                 padName + " Tune",
                                                                 NormalisableRange<float> (-PadTune::maxSemitones, PadTune::maxSemitones, 0.01f),
                                                                 0.0f, tuneAttributes));
 
-        group->addChild (std::make_unique<AudioParameterChoice> (ParameterID { padParamID (pad, ParamID::padChoke), 1 },
+        group->addChild (std::make_unique<AudioParameterChoice> (ParameterID { soundParamID (sound, ParamID::padChoke), 1 },
                                                                  padName + " Choke",
                                                                  ChokeGroup::names, ChokeGroup::off));
 
         layout.add (std::move (group));
     }
+
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ParamID::padBank, 1 }, "Pad Bank",
+                                                        PadBank::names, PadBank::a));
 
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::gain, 1 }, "Gain",
                                                        NormalisableRange<float> (-36.0f, 6.0f, 0.1f),
@@ -132,10 +137,10 @@ double ThunderheadProcessor::getTailLengthSeconds() const
 {
     double longest = 0.0;
 
-    for (int pad = 0; pad < Pads::count; ++pad)
+    for (int sound = 0; sound < Sounds::count; ++sound)
     {
-        const double speed = std::pow (2.0, (double) padTune[(size_t) pad]->load() / 12.0);
-        longest = juce::jmax (longest, samples.getLengthSeconds (pad) / speed);
+        const double speed = std::pow (2.0, (double) soundTune[(size_t) sound]->load() / 12.0);
+        longest = juce::jmax (longest, samples.getLengthSeconds (sound) / speed);
     }
 
     return longest;

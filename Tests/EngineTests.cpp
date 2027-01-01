@@ -45,7 +45,7 @@ public:
             expectEquals (firstSound (render (processor, 2000, { hit (1023, 0) }, 64)), 1023);
         }
 
-        beginTest ("Notes 36-51 play pads 1-16 on any channel; other notes do nothing");
+        beginTest ("Without a kit, notes 36-51 play pads 1-16 on any channel; other notes do nothing");
         {
             ThunderheadProcessor processor;
             prepare (processor);
@@ -80,8 +80,8 @@ public:
             processor.samples.loadFileNow (0, temp["Tone.wav"]);
 
             const auto out = render (processor, 3000, { hit (0, 0),
-                                                        { 10, juce::MidiMessage::noteOff (10, Pads::noteForPad (0)) },
-                                                        { 20, juce::MidiMessage::noteOn (10, Pads::noteForPad (0), (juce::uint8) 0) } });
+                                                        { 10, juce::MidiMessage::noteOff (10, Pads::defaultNote (0)) },
+                                                        { 20, juce::MidiMessage::noteOn (10, Pads::defaultNote (0), (juce::uint8) 0) } });
             expectEquals (maxDifference (out, 0, 0, tone, 0, 0, 2000), 0.0f);
         }
 
@@ -231,6 +231,82 @@ public:
             expectWithinAbsoluteError (render (processor, 3000, { hit (0, 0), hit (1000, 0) }).getSample (0, 2500), 0.5f, 1.0e-6f);
         }
 
+        beginTest ("Pad Bank: a pad plays its A sound, its B sound, or both, each with its own settings");
+        {
+            ThunderheadProcessor processor;
+            prepare (processor);
+            const int b1 = Sounds::indexOf (0, Sounds::bankB);
+            processor.samples.loadFileNow (0, temp["Long.wav"]);       // 0.5
+            processor.samples.loadFileNow (b1, temp["Long.wav"]);
+            setValue (processor, soundParamID (b1, ParamID::padVolume), -6.0f);
+            const float levelB = 0.5f * juce::Decibels::decibelsToGain (-6.0f);
+
+            auto levelIn = [&] (PadBank::Mode mode)
+            {
+                processor.prepareToPlay (testRate, 512);   // stops the previous hit
+                setValue (processor, ParamID::padBank, (float) mode);
+                return render (processor, 1000, { hit (0, 0) }).getSample (0, 500);
+            };
+
+            expectWithinAbsoluteError (levelIn (PadBank::a), 0.5f, 1.0e-4f);
+            expectWithinAbsoluteError (levelIn (PadBank::b), levelB, 1.0e-4f);
+            expectWithinAbsoluteError (levelIn (PadBank::both), 0.5f + levelB, 1.0e-4f);
+            expectEquals (processor.getNumActiveVoices(), 2);
+
+            // A pad with only one of the two just plays that one
+            processor.samples.clearSound (b1);
+            expectWithinAbsoluteError (levelIn (PadBank::both), 0.5f, 1.0e-4f);
+            expectEquals (levelIn (PadBank::b), 0.0f);
+        }
+
+        beginTest ("Sounds with their own notes: Pad Bank sets what the A note plays, and the B note always plays the B sound");
+        {
+            ThunderheadProcessor processor;
+            prepare (processor);
+            const int b1 = Sounds::indexOf (0, Sounds::bankB);
+            processor.samples.loadFileNow (0, temp["Long.wav"]);       // 0.5
+            processor.samples.loadFileNow (b1, temp["Click.wav"]);     // 0.25, 10 samples
+
+            auto notes = SampleBank::getDefaultNotes();
+            notes[0] = 60;
+            notes[(size_t) b1] = 61;
+            processor.samples.setNotes (notes);
+
+            auto levelOf = [&] (int note, PadBank::Mode mode)
+            {
+                processor.prepareToPlay (testRate, 512);   // stops the previous hit
+                setValue (processor, ParamID::padBank, (float) mode);
+                return render (processor, 600, { { 0, juce::MidiMessage::noteOn (1, note, (juce::uint8) 127) } }).getSample (0, 5);
+            };
+
+            for (auto mode : { PadBank::a, PadBank::b, PadBank::both })
+            {
+                expectWithinAbsoluteError (levelOf (60, mode), mode == PadBank::both ? 0.75f : mode == PadBank::b ? 0.25f : 0.5f, 1.0e-6f);
+                expectWithinAbsoluteError (levelOf (61, mode), 0.25f, 1.0e-6f);
+                expectEquals (levelOf (36, mode), 0.0f);   // the pad's default note is no longer used
+            }
+
+            expectEquals (Pads::noteText (36), juce::String ("36 C2"));
+            expectEquals (Pads::noteText (38), juce::String ("38 D2"));
+        }
+
+        beginTest ("A+B: the two sounds of a hit don't choke each other, but do choke the previous hit");
+        {
+            ThunderheadProcessor processor;
+            prepare (processor);
+            const int b1 = Sounds::indexOf (0, Sounds::bankB);
+            processor.samples.loadFileNow (0, temp["Long.wav"]);
+            processor.samples.loadFileNow (b1, temp["Long.wav"]);
+            setValue (processor, soundParamID (0, ParamID::padChoke), 1.0f);
+            setValue (processor, soundParamID (b1, ParamID::padChoke), 1.0f);
+            setValue (processor, ParamID::padBank, (float) PadBank::both);
+
+            const auto out = render (processor, 4000, { hit (0, 0), hit (1000, 0) });
+            expectWithinAbsoluteError (out.getSample (0, 500), 1.0f, 1.0e-4f);
+            expectWithinAbsoluteError (out.getSample (0, 3000), 1.0f, 1.0e-4f);
+            expectEquals (processor.getNumActiveVoices(), 2);
+        }
+
         beginTest ("All Notes Off fades everything out");
         {
             ThunderheadProcessor processor;
@@ -269,7 +345,7 @@ public:
             auto out = render (processor, 1000);
             expectWithinAbsoluteError (out.getSample (0, 500), 0.5f, 1.0e-6f);
 
-            processor.samples.clearPad (0);
+            processor.samples.clearSound (0);
             out = render (processor, 1000);
             expectWithinAbsoluteError (out.getSample (0, 500), 0.5f, 1.0e-6f);
 

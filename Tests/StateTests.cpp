@@ -91,6 +91,68 @@ public:
             expect (first == second);
         }
 
+        beginTest ("B sounds, Pad Bank, notes and the kit's name are saved");
+        {
+            const int b8 = Sounds::indexOf (7, Sounds::bankB);
+            ThunderheadProcessor original;
+            original.samples.loadFileNow (7, temp["Kick.wav"]);
+            original.samples.loadFileNow (b8, temp["Snare.wav"]);
+            original.samples.setKitName ("Test Kit");
+            auto notes = SampleBank::getDefaultNotes();
+            notes[7] = 41;
+            notes[(size_t) b8] = 74;
+            original.samples.setNotes (notes);
+            setValue (original, ParamID::padBank, (float) PadBank::both);
+
+            juce::MemoryBlock data;
+            original.getStateInformation (data);
+
+            ThunderheadProcessor restored;
+            restored.setStateInformation (data.getData(), (int) data.getSize());
+            expect (restored.samples.getFile (7) == temp["Kick.wav"]);
+            expect (restored.samples.getFile (b8) == temp["Snare.wav"]);
+            expectEquals (restored.samples.getKitName(), juce::String ("Test Kit"));
+            expectEquals (restored.samples.getNote (7), 41);
+            expectEquals (restored.samples.getNote (b8), 74);
+            expectEquals (restored.samples.getNote (0), 36);
+            expectWithinAbsoluteError (getValue (restored, ParamID::padBank), (float) PadBank::both, 1.0e-4f);
+        }
+
+        beginTest ("Projects saved before the B sounds existed load as they were, on Pad Bank A");
+        {
+            juce::ValueTree state ("PARAMETERS");
+            juce::ValueTree volume ("PARAM");
+            volume.setProperty ("id", "pad3Volume", nullptr);
+            volume.setProperty ("value", -12.0f, nullptr);
+            state.appendChild (volume, nullptr);
+
+            juce::ValueTree samples ("SAMPLES");
+            juce::ValueTree pad ("PAD");
+            pad.setProperty ("pad", 3, nullptr);
+            pad.setProperty ("path", temp["Kick.wav"].getFullPathName(), nullptr);
+            samples.appendChild (pad, nullptr);
+            state.appendChild (samples, nullptr);
+
+            juce::MemoryBlock data;
+            juce::AudioProcessor::copyXmlToBinary (*state.createXml(), data);
+
+            ThunderheadProcessor processor;
+            processor.samples.loadFileNow (Sounds::indexOf (0, Sounds::bankB), temp["Snare.wav"]);
+            SampleBank::Notes notes;
+            notes.fill (99);
+            processor.samples.setNotes (notes);
+            setValue (processor, ParamID::padBank, (float) PadBank::both);
+            processor.setStateInformation (data.getData(), (int) data.getSize());
+
+            expect (processor.samples.getFile (2) == temp["Kick.wav"]);
+            expectEquals (processor.samples.getNote (2), 38);
+            expectWithinAbsoluteError (getValue (processor, "pad3Volume"), -12.0f, 1.0e-3f);
+            expectWithinAbsoluteError (getValue (processor, ParamID::padBank), (float) PadBank::a, 1.0e-4f);
+
+            for (int pad1 = 0; pad1 < Pads::count; ++pad1)
+                expect (processor.samples.getStatus (Sounds::indexOf (pad1, Sounds::bankB)) == Status::empty);
+        }
+
         beginTest ("Bad data changes nothing");
         {
             ThunderheadProcessor processor;

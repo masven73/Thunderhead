@@ -116,7 +116,7 @@ public:
             bank.loadFile (0, temp["Kick.wav"]);
             bank.loadFileNow (0, temp["Stereo.wav"]);
             bank.loadFile (1, temp["Kick.wav"]);
-            bank.clearPad (1);
+            bank.clearSound (1);
             expect (bank.waitUntilLoaded (5000));
 
             expect (bank.getFile (0) == temp["Stereo.wav"]);
@@ -176,6 +176,25 @@ public:
             expect (bank.getLastFolder() == kit.folder);
         }
 
+        beginTest ("Load Folder into bank B leaves the A sounds alone");
+        {
+            TempFolder kit;
+            writeWav (kit["1.wav"], tone);
+
+            SampleBank bank;
+            bank.loadFileNow (3, temp["Kick.wav"]);
+            bank.loadFileNow (Sounds::indexOf (3, Sounds::bankB), temp["Kick.wav"]);
+            SampleBank::Notes notes;
+            notes.fill (99);
+            bank.setNotes (notes);
+            expectEquals (bank.loadFolder (kit.folder, Sounds::bankB), 1);
+            expectEquals (bank.getNote (3), 39);   // back to the default notes
+            expect (bank.waitUntilLoaded (5000));
+            expect (bank.getFile (3) == temp["Kick.wav"]);
+            expect (bank.getFile (Sounds::indexOf (0, Sounds::bankB)) == kit["1.wav"]);
+            expect (bank.getStatus (Sounds::indexOf (3, Sounds::bankB)) == Status::empty);
+        }
+
         beginTest ("Load Folder with more than 16 files uses the first 16");
         {
             TempFolder kit;
@@ -228,7 +247,7 @@ public:
             SampleBank bank;
             bank.loadFileNow (0, temp["Kick.wav"]);
             bank.loadFileNow (0, temp["Stereo.wav"]);
-            bank.clearPad (1);
+            bank.clearSound (1);
             expectEquals (bank.getNumSamplesInMemory(), 2);
 
             bank.releaseUnusedSamples();   // notices the replaced one is unused

@@ -4,6 +4,17 @@
     <Filter Include="JUCE">
       <UniqueIdentifier>{5C2F8A93-1D4E-4B67-A0F9-3E6D7B8C9A02}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Resources">
+      <UniqueIdentifier>{5C2F8A93-1D4E-4B67-A0F9-3E6D7B8C9A03}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Resources\Thunderhead.rc">
+      <Filter>Resources</Filter>
+    </ResourceCompile>
+    <None Include="Resources\Thunderhead.ico">
+      <Filter>Resources</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="JUCE\modules\juce_audio_plugin_client\juce_audio_plugin_client_Standalone.cpp">

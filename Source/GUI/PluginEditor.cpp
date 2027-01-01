@@ -1,4 +1,5 @@
 #include "GUI/PluginEditor.h"
+#include "GUI/AppIcon.h"
 
 namespace
 {
@@ -9,34 +10,49 @@ ThunderheadEditor::ThunderheadEditor (ThunderheadProcessor& p)
     : AudioProcessorEditor (&p), drumProcessor (p)
 {
     setLookAndFeel (&lookAndFeel);
+    appIcon = juce::ImageCache::getFromMemory (AppIcon::png, (int) sizeof (AppIcon::png));
 
     // Header
+    kitMenu.getCurrentKitName = [this] { return drumProcessor.samples.getKitName(); };
+    kitMenu.onLoad = [this] (const juce::File& file) { loadKit (file); };
+    kitMenu.onSave = [this] (const juce::File& file) { saveKit (file); };
+    addAndMakeVisible (kitMenu);
+
+    previousKitButton.setTooltip ("Previous kit");
+    previousKitButton.onClick = [this] { kitMenu.step (-1); };
+    addAndMakeVisible (previousKitButton);
+
+    nextKitButton.setTooltip ("Next kit");
+    nextKitButton.onClick = [this] { kitMenu.step (1); };
+    addAndMakeVisible (nextKitButton);
+
     loadFolderButton.setTooltip ("Puts the WAV, AIFF and FLAC files of a folder on the pads, in name order.\n"
                                  "You can also drop a folder onto any pad.");
     loadFolderButton.onClick = [this] { chooseFolder(); };
     addAndMakeVisible (loadFolderButton);
 
-    kitLabel.setColour (juce::Label::textColourId, Theme::dimText);
-    addAndMakeVisible (kitLabel);
+    padBankSwitch.setTooltip ("Which sounds the pads play: their A sounds, their B sounds, or both at once");
+    padBankSwitch.onSelect = [this] (int mode) { padBankAttachment->setValueAsCompleteGesture ((float) mode); };
+    addAndMakeVisible (padBankSwitch);
 
     // Pads
     for (int pad = 0; pad < Pads::count; ++pad)
     {
         auto* button = pads.add (new PadButton (pad));
-        const int note = Pads::noteForPad (pad);
 
-        button->onPress = [this, pad, note]
+        button->onPress = [this, pad]
         {
             selectPad (pad);
-            drumProcessor.keyboardState.noteOn (10, note, clickVelocity);
+            pressedNote = getPadNote (pad);
+            drumProcessor.keyboardState.noteOn (10, pressedNote, clickVelocity);
         };
-        button->onRelease      = [this, note] { drumProcessor.keyboardState.noteOff (10, note, 0.0f); };
+        button->onRelease      = [this] { drumProcessor.keyboardState.noteOff (10, pressedNote, 0.0f); };
         button->onLoadRequest  = [this, pad] { chooseSampleFile (pad); };
-        button->onClear        = [this, pad] { drumProcessor.samples.clearPad (pad); };
+        button->onClear        = [this, pad] { drumProcessor.samples.clearSound (getEditedSound (pad)); };
         button->onFileDropped  = [this, pad] (const juce::File& file)
         {
             selectPad (pad);
-            drumProcessor.samples.loadFile (pad, file);
+            drumProcessor.samples.loadFile (getEditedSound (pad), file);
         };
         button->onFolderDropped = [this] (const juce::File& folder) { loadFolder (folder); };
 
@@ -49,6 +65,14 @@ ThunderheadEditor::ThunderheadEditor (ThunderheadProcessor& p)
     padTitle.setColour (juce::Label::textColourId, Theme::text);
     addAndMakeVisible (padTitle);
 
+    editedBankSwitch.setTooltip ("Which of the pad's two sounds the controls below are for");
+    editedBankSwitch.onSelect = [this] (int bank)
+    {
+        drumProcessor.selectedBank = bank;
+        selectPad (drumProcessor.selectedPad);
+    };
+    addChildComponent (editedBankSwitch);
+
     sampleLabel.setColour (juce::Label::textColourId, Theme::dimText);
     sampleLabel.setMinimumHorizontalScale (0.7f);
     addAndMakeVisible (sampleLabel);
@@ -57,7 +81,7 @@ ThunderheadEditor::ThunderheadEditor (ThunderheadProcessor& p)
     loadSampleButton.onClick = [this] { chooseSampleFile (drumProcessor.selectedPad); };
     addAndMakeVisible (loadSampleButton);
 
-    clearButton.onClick = [this] { drumProcessor.samples.clearPad (drumProcessor.selectedPad); };
+    clearButton.onClick = [this] { drumProcessor.samples.clearSound (getEditedSound (drumProcessor.selectedPad)); };
     addAndMakeVisible (clearButton);
 
     volumeKnob.setTooltip ("Level of this pad. Set when the pad is hit.");
@@ -75,8 +99,10 @@ ThunderheadEditor::ThunderheadEditor (ThunderheadProcessor& p)
 
     drumProcessor.samples.addChangeListener (this);
 
+    // Calls back whenever Pad Bank changes, also from a kit or the host: shows the other sounds and their settings
+    padBankAttachment = std::make_unique<juce::ParameterAttachment> (*drumProcessor.apvts.getParameter (ParamID::padBank),
+                                                                     [this] (float) { selectPad (drumProcessor.selectedPad); });
     selectPad (drumProcessor.selectedPad);
-    refreshPads();
 
     setSize (820, 524);
     startTimerHz (30);
@@ -99,12 +125,27 @@ void ThunderheadEditor::paint (juce::Graphics& g)
     g.setColour (Theme::outline);
     g.drawHorizontalLine (headerHeight - 1, 0.0f, (float) getWidth());
 
+    // The app icon, then the name
+    constexpr int iconSize = 28;
+    auto titleArea = header.withTrimmedLeft (16);
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+    g.drawImage (appIcon, titleArea.removeFromLeft (iconSize).withSizeKeepingCentre (iconSize, iconSize).toFloat(),
+                 juce::RectanglePlacement::centred);
+    titleArea.removeFromLeft (10);
+
     g.setColour (Theme::accent);
     g.setFont (juce::FontOptions (22.0f, juce::Font::bold));
-    g.drawText ("THUNDERHEAD", header.withTrimmedLeft (18), juce::Justification::centredLeft);
+    g.drawText ("THUNDERHEAD", titleArea, juce::Justification::centredLeft);
 
     drawSection (g, padSection, "Pad");
     drawSection (g, outputSection, "Output");
+}
+
+void ThunderheadEditor::parentHierarchyChanged()
+{
+    if (drumProcessor.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
+        if (auto* window = findParentComponentOfClass<juce::DocumentWindow>())
+            window->setIcon (appIcon);
 }
 
 void ThunderheadEditor::drawSection (juce::Graphics& g, juce::Rectangle<int> area, const juce::String& title) const
@@ -124,10 +165,16 @@ void ThunderheadEditor::resized()
     auto area = getLocalBounds();
     auto header = area.removeFromTop (headerHeight).reduced (16, 12);
 
-    header.removeFromLeft (180);   // title
-    loadFolderButton.setBounds (header.removeFromLeft (120));
-    header.removeFromLeft (12);
-    kitLabel.setBounds (header);
+    header.removeFromLeft (212);   // icon and title
+    padBankSwitch.setBounds (header.removeFromRight (132));
+    header.removeFromRight (12);
+    previousKitButton.setBounds (header.removeFromLeft (28));
+    header.removeFromLeft (6);
+    loadFolderButton.setBounds (header.removeFromRight (110));
+    header.removeFromRight (14);
+    nextKitButton.setBounds (header.removeFromRight (28));
+    header.removeFromRight (6);
+    kitMenu.setBounds (header);   // the rest: kit names can be long
 
     area.reduce (16, 16);
 
@@ -141,7 +188,9 @@ void ThunderheadEditor::resized()
 
     auto pad = padSection.reduced (12, 8);
     pad.removeFromTop (18);   // section title
-    padTitle.setBounds (pad.removeFromTop (24));
+    auto titleRow = pad.removeFromTop (24);
+    editedBankSwitch.setBounds (titleRow.removeFromRight (72));
+    padTitle.setBounds (titleRow);
     sampleLabel.setBounds (pad.removeFromTop (20));
     pad.removeFromTop (8);
 
@@ -198,10 +247,27 @@ void ThunderheadEditor::refreshPads()
 {
     const auto& bank = drumProcessor.samples;
 
-    for (int pad = 0; pad < Pads::count; ++pad)
-        pads[pad]->setSample (bank.getSampleName (pad), bank.getStatus (pad));
+    const int mode = getPadBankMode();
 
-    const int selected = drumProcessor.selectedPad;
+    auto getSound = [&bank] (int sound) { return PadButton::Sound { bank.getSampleName (sound), bank.getStatus (sound) }; };
+
+    for (int pad = 0; pad < Pads::count; ++pad)
+    {
+        std::vector<PadButton::Sound> sounds;
+
+        for (int b = 0; b < Sounds::numBanks; ++b)
+            if (PadBank::plays (mode, b))
+                sounds.push_back (getSound (Sounds::indexOf (pad, b)));
+
+        pads[pad]->setNote (getPadNote (pad));
+        pads[pad]->setSounds (sounds, getSound (getEditedSound (pad)), getEditedBank());
+    }
+
+    const int selected = getEditedSound (drumProcessor.selectedPad);
+
+    padTitle.setText ("Pad " + juce::String (drumProcessor.selectedPad + 1) + "  (" + Pads::noteText (bank.getNote (selected)) + ")",
+                      juce::dontSendNotification);
+
     const auto file = bank.getFile (selected);
 
     switch (bank.getStatus (selected))
@@ -217,9 +283,9 @@ void ThunderheadEditor::refreshPads()
     sampleLabel.setTooltip (file.getFullPathName());
     clearButton.setEnabled (bank.getStatus (selected) != SampleBank::Status::empty);
 
-    const auto folder = bank.getLastFolder();
-    kitLabel.setText (folder != juce::File() ? folder.getFullPathName() : juce::String ("Drop a sample folder onto the pads"),
-                      juce::dontSendNotification);
+    // Without a kit: the folder that the samples came from
+    const auto kitName = bank.getKitName();
+    kitMenu.setShownName (kitName.isNotEmpty() ? kitName : bank.getLastFolder().getFileName());
 }
 
 void ThunderheadEditor::selectPad (int pad)
@@ -229,31 +295,56 @@ void ThunderheadEditor::selectPad (int pad)
     for (int i = 0; i < Pads::count; ++i)
         pads[i]->setSelected (i == pad);
 
-    padTitle.setText ("Pad " + juce::String (pad + 1) + "  ("
-                          + juce::MidiMessage::getMidiNoteName (Pads::noteForPad (pad), true, true, 3) + ")",
-                      juce::dontSendNotification);
+    const int mode = getPadBankMode();
+    padBankSwitch.setSelected (mode);
+    editedBankSwitch.setVisible (mode == PadBank::both);
+    editedBankSwitch.setSelected (getEditedBank());
 
     auto& state = drumProcessor.apvts;
-    volumeKnob.attachTo (state, padParamID (pad, ParamID::padVolume));
-    panKnob.attachTo (state, padParamID (pad, ParamID::padPan));
-    tuneKnob.attachTo (state, padParamID (pad, ParamID::padTune));
-    chokeMenu.attachTo (state, padParamID (pad, ParamID::padChoke));
+    const int sound = getEditedSound (pad);
+    volumeKnob.attachTo (state, soundParamID (sound, ParamID::padVolume));
+    panKnob.attachTo (state, soundParamID (sound, ParamID::padPan));
+    tuneKnob.attachTo (state, soundParamID (sound, ParamID::padTune));
+    chokeMenu.attachTo (state, soundParamID (sound, ParamID::padChoke));
 
     refreshPads();
+}
+
+int ThunderheadEditor::getPadBankMode() const
+{
+    // From the parameter itself: the value behind getRawParameter() is still the old one when padBankAttachment calls back
+    const auto* param = drumProcessor.apvts.getParameter (ParamID::padBank);
+    return juce::roundToInt (param->convertFrom0to1 (param->getValue()));
+}
+
+int ThunderheadEditor::getPadNote (int pad) const
+{
+    return drumProcessor.samples.getNote (Sounds::indexOf (pad, Sounds::bankA));
+}
+
+int ThunderheadEditor::getEditedBank() const
+{
+    switch (getPadBankMode())
+    {
+        case PadBank::a:  return Sounds::bankA;
+        case PadBank::b:  return Sounds::bankB;
+        default:          return drumProcessor.selectedBank;
+    }
 }
 
 //==============================================================================
 void ThunderheadEditor::chooseSampleFile (int pad)
 {
+    const int sound = getEditedSound (pad);
     auto& bank = drumProcessor.samples;
-    const auto current = bank.getFile (pad);
+    const auto current = bank.getFile (sound);
     const auto start = current.existsAsFile() ? current : bank.getLastFolder();
 
     fileChooser = std::make_unique<juce::FileChooser> ("Load a sample onto pad " + juce::String (pad + 1),
                                                        start, SampleBank::getFilePatterns());
 
     fileChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                              [safeThis = SafePointer<ThunderheadEditor> (this), pad] (const juce::FileChooser& chooser)
+                              [safeThis = SafePointer<ThunderheadEditor> (this), pad, sound] (const juce::FileChooser& chooser)
                               {
                                   const auto file = chooser.getResult();
 
@@ -261,7 +352,7 @@ void ThunderheadEditor::chooseSampleFile (int pad)
                                       return;
 
                                   safeThis->drumProcessor.samples.setLastFolder (file.getParentDirectory());
-                                  safeThis->drumProcessor.samples.loadFile (pad, file);
+                                  safeThis->drumProcessor.samples.loadFile (sound, file);
                                   safeThis->selectPad (pad);
                               });
 }
@@ -283,16 +374,37 @@ void ThunderheadEditor::chooseFolder()
 
 void ThunderheadEditor::loadFolder (const juce::File& folder)
 {
-    if (drumProcessor.samples.loadFolder (folder) == 0)
-    {
-        juce::AlertWindow::showAsync (juce::MessageBoxOptions()
-                                          .withIconType (juce::MessageBoxIconType::InfoIcon)
-                                          .withTitle ("No samples found")
-                                          .withMessage ("There are no WAV, AIFF or FLAC files in\n" + folder.getFullPathName())
-                                          .withButton ("OK", 0)
-                                          .withAssociatedComponent (this),
-                                      nullptr);
-    }
+    if (drumProcessor.samples.loadFolder (folder, getEditedBank()) == 0)
+        showMessage ("No samples found", "There are no WAV, AIFF or FLAC files in\n" + folder.getFullPathName());
 
     refreshPads();
+}
+
+void ThunderheadEditor::loadKit (const juce::File& file)
+{
+    if (const auto kit = Kit::load (file))
+        kit->apply (drumProcessor.apvts, drumProcessor.samples);
+    else
+        showMessage ("Can't open the kit", "This isn't a Thunderhead kit file:\n" + file.getFullPathName());
+
+    refreshPads();
+}
+
+void ThunderheadEditor::saveKit (const juce::File& file)
+{
+    if (Kit::capture (drumProcessor.apvts, drumProcessor.samples).save (file))
+        drumProcessor.samples.setKitName (file.getFileNameWithoutExtension());
+    else
+        showMessage ("Can't save the kit", "Couldn't write to\n" + file.getFullPathName());
+}
+
+void ThunderheadEditor::showMessage (const juce::String& title, const juce::String& message)
+{
+    juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                      .withIconType (juce::MessageBoxIconType::InfoIcon)
+                                      .withTitle (title)
+                                      .withMessage (message)
+                                      .withButton ("OK", 0)
+                                      .withAssociatedComponent (this),
+                                  nullptr);
 }

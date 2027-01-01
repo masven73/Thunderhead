@@ -19,11 +19,11 @@ public:
     }
 
     // Gains include volume, velocity and pan. The voice keeps the sample alive until it stops.
-    void start (Sample::Ptr sampleToPlay, int padIndex, float leftGain, float rightGain,
+    void start (Sample::Ptr sampleToPlay, int soundIndex, float leftGain, float rightGain,
                 double framesPerOutputFrame, juce::uint32 order)
     {
         sample     = std::move (sampleToPlay);
-        pad        = padIndex;
+        sound      = soundIndex;
         gainL      = leftGain;
         gainR      = rightGain;
         increment  = framesPerOutputFrame;
@@ -42,12 +42,12 @@ public:
     void stop() noexcept
     {
         sample = nullptr;   // never the last reference (SampleBank keeps one), so nothing is freed here
-        pad = -1;
+        sound = -1;
     }
 
     bool isActive() const noexcept          { return sample != nullptr; }
     bool isFadingOut() const noexcept       { return fadeLeft >= 0; }
-    int getPad() const noexcept             { return pad; }
+    int getSound() const noexcept           { return sound; }   // Sounds:: index
     juce::uint32 getStartOrder() const noexcept { return startOrder; }
 
     // Adds this voice to out (mono or stereo) from startSample on
@@ -114,7 +114,7 @@ private:
     }
 
     Sample::Ptr sample;
-    int pad = -1;
+    int sound = -1;
     float gainL = 1.0f, gainR = 1.0f;
     double position = 0.0, increment = 1.0;
     int fadeLength = 220, fadeLeft = -1;   // fadeLeft: samples left of the fade-out, -1 = not fading

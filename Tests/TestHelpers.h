@@ -131,7 +131,7 @@ namespace TestHelpers
 
     inline Event hit (int time, int pad, juce::uint8 velocity = 127)
     {
-        return { time, juce::MidiMessage::noteOn (10, Pads::noteForPad (pad), velocity) };
+        return { time, juce::MidiMessage::noteOn (10, Pads::defaultNote (pad), velocity) };
     }
 
     // Renders numSamples through the processor in blocks, with the events at their sample positions

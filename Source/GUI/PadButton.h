@@ -4,7 +4,7 @@
 #include "Samples/SampleBank.h"
 
 //==============================================================================
-// One drum pad: shows its number, note and sample, lights up when hit.
+// One drum pad: shows its number, note and the sample it plays (two when both its sounds play), lights up when hit.
 // - Click: plays it (onPress/onRelease) and selects it.
 // - Right-click: menu with Load Sample... and Clear.
 // - Drop an audio file on it to load that file; drop a folder to load the whole folder as a kit.
@@ -16,7 +16,17 @@ class PadButton : public juce::Component,
 public:
     explicit PadButton (int padIndex);
 
-    void setSample (const juce::String& name, SampleBank::Status status);
+    struct Sound
+    {
+        juce::String name;
+        SampleBank::Status status = SampleBank::Status::empty;
+
+        bool operator== (const Sound& other) const { return name == other.name && status == other.status; }
+    };
+
+    // The sounds a hit plays (one, or A and B), and which bank Load Sample... and Clear work on (Sounds::Bank)
+    void setSounds (const std::vector<Sound>& soundsToShow, const Sound& editedSound, int editedBank);
+    void setNote (int midiNote);
     void setSelected (bool shouldBeSelected);
 
     // Lights the pad up; advanceFlash() (from the editor's timer) fades it again
@@ -41,8 +51,10 @@ private:
     void showMenu();
 
     const int pad;
-    juce::String sampleName;
-    SampleBank::Status status = SampleBank::Status::empty;
+    std::vector<Sound> sounds;
+    Sound edited;
+    int bank = Sounds::bankA;
+    int note = 0;
     bool selected = false, dragOver = false, pressed = false;
     float flashLevel = 0.0f;   // 1 right after a hit, fades to 0
 

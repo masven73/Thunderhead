@@ -1,28 +1,48 @@
 # Thunderhead (JUCE)
 
 A sample-based drum machine for Windows, as a VST3 plugin and a standalone app (with ASIO support).
-16 pads, each playing a WAV, AIFF or FLAC file from your disk, with its own volume, pan, tune and choke group.
+16 pads, each holding two sounds (A and B): WAV, AIFF or FLAC files from your disk, each with its own volume,
+pan, tune and choke group. Play the A sounds, the B sounds, or both layered, and save it all as a kit.
 Load a whole folder as a kit in one go, or drop single samples onto the pads.
 Sister project of [Northlight](https://github.com/masven73/Northlight), the synth.
 
 ## Controls
 
 ### Header
+- **Kit name**: shows the kit that is loaded (without one, the name of the samples' folder, or "Kits").
+  Click it for a list of the kits in `Documents\Thunderhead\Kits` (subfolders become submenus). Loading one replaces
+  the samples, settings and notes of all pads, and Pad Bank; the output Gain stays. Below the list:
+  - **Open Kit...**: opens a kit file from anywhere on disk.
+  - **Save Kit As...**: saves the pads as a kit file (`.thkit`). It stores where the samples are, not the audio.
+    Samples in the kit's own folder (or below it) are found again when that folder is moved as a whole.
+- **<** and **>**: the previous and next kit of the list, going around at the ends. With no kit loaded, **>** starts
+  at the first one and **<** at the last.
 - **Load Folder...**: puts the audio files of a folder (WAV, AIFF, FLAC; not from subfolders) on the pads
   in name order, pad 1 first. Numbers sort naturally ("2 Snare" before "10 Crash"). Pads left over are cleared;
-  a folder with more than 16 files fills all 16 pads with the first 16. The folder's path is shown next to the button.
+  a folder with more than 16 files fills all 16 pads with the first 16. The folder's name is shown
+  in place of the kit's. With Pad Bank on B (or editing B in A+B) the files become the B sounds.
+- **Pad Bank**: **A**, **B** or **A+B** (default A). Sets whether the pads play their A sounds, their B sounds,
+  or both at once. Saved with the project and the kit.
 
 ### Pads
 A 4x4 grid with pad 1 at the bottom left, as on hardware drum machines.
-Each pad shows its number, its MIDI note and the sample's name, and lights up when it is hit (by MIDI or a click).
+Each pad shows its number, its MIDI note and the name of the sample (two in A+B), and lights up when it is hit (by MIDI or a click).
 
 - **Click** a pad to play it and show its controls on the right.
 - **Drop** an audio file onto a pad to load it there, or drop a folder onto any pad to load it as a kit.
 - **Right-click** a pad for Load Sample... and Clear.
 
-Pads play notes 36-51 (C1-D#2), on any MIDI channel: pad 1 = 36 (General MIDI kick), pad 2 = 37, and so on.
+Pads play on any MIDI channel, and show the note that plays them. Without a kit that is 36-51: pad 1 = 36,
+pad 2 = 37, and so on. A kit can bring its own note for every sound, for example the General MIDI ones with the
+kick on 36 and the snare on 38. Pad Bank decides whether a pad's note plays its
+A sound, its B sound or both. In a kit the B sounds can also have notes of their own, which always play the B sound,
+whatever Pad Bank says; the selected pad shows it on the right when its B sound is chosen. Notes are saved with the project. Loading a folder goes back to 36-51.
+
+Notes are shown as number and name, such as **36 C2**, counting middle C (60) as C4. Some programs call that
+note C1; the number is the same everywhere.
+
 Velocity sets the level. Hits are one-shot: the sample always plays to its end, note-off is ignored.
-Up to 32 hits sound at once; past that the oldest one makes room.
+Up to 32 sounds play at once (a hit in A+B can take two); past that the oldest one makes room.
 
 A pad whose file can't be found (moved, deleted, or a project opened on another computer) shows
 **Missing** in red. The path is kept, so saving the project doesn't lose it, and the sample comes back
@@ -31,31 +51,74 @@ once the file is where it was. Samples longer than 60 s are cut off at 60 s.
 ### Pad
 Controls for the pad clicked last. Volume, Pan and Tune are taken when the pad is hit,
 so turning them changes the next hit, not one that is already sounding.
-- **Load... / Clear**: load a file onto this pad, or empty it.
+The controls are for the sound that Pad Bank plays. In A+B, choose **A** or **B** next to the pad's name.
+- **Load... / Clear**: load a file as this sound, or empty it.
 - **Volume**: -inf to +6 dB (default 0 dB).
 - **Pan**: L 100 to R 100 (default centre). Turning one way lowers the other side; the centre leaves both at full level.
 - **Tune**: -24 to +24 semitones (default 0). Like a turntable: higher also plays the sample faster and shorter.
   Samples at other sample rates than the session's play at their normal speed and pitch.
-- **Choke Group**: Off or 1-8 (default Off). A hit silences every pad in the same group, itself included,
-  with a 5 ms fade. Typical use: put the closed and open hi-hat in group 1, so the closed one cuts off the open one.
+- **Choke Group**: Off or 1-8 (default Off). A hit silences every sound in the same group, itself included,
+  with a 5 ms fade. The two sounds of one A+B hit never silence each other. Typical use: put the closed and open hi-hat in group 1, so the closed one cuts off the open one.
 
 ### Output
 - **Gain**: -36 to +6 dB (default 0 dB), for the whole drum machine.
 
+## Starter kits
+`Tools/make_starter_kits.py` makes three kits from sample packs released under CC0 (free to use and share):
+
+- **Acoustic**: drum kit and percussion, from Virtuosity Drums (clap from VCSL).
+- **Brushes**: a kit played with brushes, from Swirly Drums. Pads 13-16 have no B sound.
+- **Electronic**: an Arturia DrumBrute Impact, sampled by BREADMACHINE.
+
+The samples aren't in this repository. The script downloads them, except the DrumBrute pack: get `DRUMBRUTE IMPACT.zip`
+from [its page](https://breadmachine.itch.io/samples-drumbrute-impact) first and put it in the download folder.
+It needs [uv](https://docs.astral.sh/uv/):
+
+    uv run Tools/make_starter_kits.py "<download folder>" "<Documents>/Thunderhead/Kits"
+
+The kits, their samples (about 18 MB) and a credits file can be moved or shared as one folder.
+
+## Boss DR-660 kits
+`Tools/make_dr660_kits.py` makes the 32 factory kits of the Boss DR-660 from a folder with its samples and
+`DR660_kits.csv` (neither is included here). It needs Python 3:
+
+    python Tools/make_dr660_kits.py "<samples folder>" "<Documents>/Thunderhead/Kits"
+
+The pads are laid out as on the machine, with the kick at the bottom left. The DR-660 numbers its pads from the top,
+so its pad 13 is Thunderhead's pad 1. Banks and MIDI notes are the machine's own; the notes mostly follow
+General MIDI (kick 36, snare 38). The machine's own levels, tunings and pans aren't documented, so the kits
+won't sound identical to it. The 23 sounds per kit that the DR-660 only plays over MIDI are left out.
+
+## Packing kits with their samples
+`Tools/pack_kits.py` puts kits and all samples they use into one zip file. To install it, extract the zip into
+`Documents\Thunderhead\Kits`. It needs Python 3.9 or later:
+
+    python Tools/pack_kits.py "My Kits" "My Kits.zip" "<Documents>/Thunderhead/Kits/My *.thkit"
+
+Only share samples whose licence allows it: the starter kits are fine, the DR-660's aren't.
+
 ## Files
 | File | What it does |
 |---|---|
-| `Source/Parameters.h` | Pad count and notes, parameter IDs, choke group list |
+| `Source/Parameters.h` | Pad count and notes, A/B sounds, parameter IDs, menu lists |
 | `Source/PluginProcessor.*` | Parameters, audio entry point, plugin state (parameters + sample paths) |
 | `Source/DSP/DrumEngine.*` | MIDI to pad hits, voice allocation, choke groups |
 | `Source/DSP/PadVoice.h` | Plays one hit: resampling (Tune, sample rate), gain, fade-out |
 | `Source/Samples/Sample.h` | One loaded audio file |
 | `Source/Samples/SampleBank.*` | Loads files (in the background), folders, saved paths; hands samples to the audio thread |
+| `Source/Samples/Kit.*` | Kit files: saving, loading, putting a kit on the pads |
 | `Source/GUI/PluginEditor.*` | The window |
 | `Source/GUI/PadButton.*` | One pad: drawing, clicks, drag and drop, right-click menu |
+| `Source/GUI/KitMenu.*` | The Kits button and its menu |
+| `Source/GUI/ButtonRow.*` | Joined buttons of which one is on (Pad Bank, A/B) |
 | `Source/GUI/Knob.*`, `Menu.*` | Knob and drop-down menu that can switch to another pad's parameter |
 | `Source/GUI/DarkLookAndFeel.h` | Colours and knob drawing |
 | `Tests/` | Unit tests |
+| `Resources/` | The app icon (`Thunderhead.ico`), built into the standalone .exe by `Thunderhead.rc`, and `MakeIcon.ps1`, which draws it |
+| `docs/icon.png` | A preview of the icon |
+| `Tools/make_dr660_kits.py` | Makes the Boss DR-660 kits |
+| `Tools/make_starter_kits.py` | Makes the starter kits from CC0 sample packs |
+| `Tools/pack_kits.py` | Packs kits and their samples into one zip |
 
 ## Building
 1. Install Visual Studio 2026 with "Desktop development with C++".
@@ -72,9 +135,9 @@ JUCE (9.0.6) is included in the `JUCE` folder, so nothing else needs downloading
 The solution also builds `bin/<Config>/Tests/Thunderhead_Tests.exe`. Run it after a change: it checks loading
 samples (formats, folders, missing and broken files, background loading, saved paths, freeing replaced samples),
 the drum engine (notes, timing, velocity, Volume/Pan/Tune, sample-rate conversion, choke groups, voice limit,
-samples replaced while playing, Gain, reported tail) and the plugin state. "ALL TESTS PASSED" and exit code 0
+Pad Bank, samples replaced while playing, Gain, reported tail), kit files and the plugin state. "ALL TESTS PASSED" and exit code 0
 means everything passed. Pass a category to run only part of it: `Thunderhead_Tests.exe Engine`
-(or `Samples`, `State`).
+(or `Samples`, `State`, `Kits`).
 
 ## Output
 - `bin/<Config>/Standalone/Thunderhead.exe`

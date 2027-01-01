@@ -2,7 +2,7 @@
 // Exit code 0 = all passed, 1 = something failed (details are printed above the summary).
 //
 // Run:  bin\<Config>\Tests\Thunderhead_Tests.exe            all tests
-//       bin\<Config>\Tests\Thunderhead_Tests.exe Engine     only the tests in one category (Samples, Engine, State)
+//       bin\<Config>\Tests\Thunderhead_Tests.exe Engine     only the tests in one category (Samples, Engine, State, Kits)
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

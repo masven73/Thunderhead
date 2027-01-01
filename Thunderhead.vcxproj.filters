@@ -26,6 +26,8 @@
     <ClInclude Include="Source\Samples\Sample.h"><Filter>Samples</Filter></ClInclude>
     <ClCompile Include="Source\Samples\SampleBank.cpp"><Filter>Samples</Filter></ClCompile>
     <ClInclude Include="Source\Samples\SampleBank.h"><Filter>Samples</Filter></ClInclude>
+    <ClCompile Include="Source\Samples\Kit.cpp"><Filter>Samples</Filter></ClCompile>
+    <ClInclude Include="Source\Samples\Kit.h"><Filter>Samples</Filter></ClInclude>
     <ClCompile Include="Source\GUI\PluginEditor.cpp"><Filter>GUI</Filter></ClCompile>
     <ClInclude Include="Source\GUI\PluginEditor.h"><Filter>GUI</Filter></ClInclude>
     <ClCompile Include="Source\GUI\PadButton.cpp"><Filter>GUI</Filter></ClCompile>
@@ -34,6 +36,11 @@
     <ClInclude Include="Source\GUI\Knob.h"><Filter>GUI</Filter></ClInclude>
     <ClCompile Include="Source\GUI\Menu.cpp"><Filter>GUI</Filter></ClCompile>
     <ClInclude Include="Source\GUI\Menu.h"><Filter>GUI</Filter></ClInclude>
+    <ClCompile Include="Source\GUI\ButtonRow.cpp"><Filter>GUI</Filter></ClCompile>
+    <ClInclude Include="Source\GUI\ButtonRow.h"><Filter>GUI</Filter></ClInclude>
+    <ClInclude Include="Source\GUI\AppIcon.h"><Filter>GUI</Filter></ClInclude>
+    <ClCompile Include="Source\GUI\KitMenu.cpp"><Filter>GUI</Filter></ClCompile>
+    <ClInclude Include="Source\GUI\KitMenu.h"><Filter>GUI</Filter></ClInclude>
     <ClInclude Include="Source\GUI\DarkLookAndFeel.h"><Filter>GUI</Filter></ClInclude>
     <ClCompile Include="JUCE\modules\juce_audio_basics\juce_audio_basics.cpp"><Filter>JUCE</Filter></ClCompile>
     <ClCompile Include="JUCE\modules\juce_audio_devices\juce_audio_devices.cpp"><Filter>JUCE</Filter></ClCompile>

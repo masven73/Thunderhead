@@ -7,12 +7,23 @@ PadButton::PadButton (int padIndex)
 {
 }
 
-void PadButton::setSample (const juce::String& name, SampleBank::Status newStatus)
+void PadButton::setSounds (const std::vector<Sound>& soundsToShow, const Sound& editedSound, int editedBank)
 {
-    if (name != sampleName || newStatus != status)
+    edited = editedSound;
+    bank = editedBank;
+
+    if (sounds != soundsToShow)
     {
-        sampleName = name;
-        status = newStatus;
+        sounds = soundsToShow;
+        repaint();
+    }
+}
+
+void PadButton::setNote (int midiNote)
+{
+    if (note != midiNote)
+    {
+        note = midiNote;
         repaint();
     }
 }
@@ -47,7 +58,10 @@ void PadButton::paint (juce::Graphics& g)
     using namespace juce;
 
     const auto bounds = getLocalBounds().toFloat().reduced (1.0f);
-    const bool hasSample = status == SampleBank::Status::loaded || status == SampleBank::Status::loading;
+    const bool hasSample = std::any_of (sounds.begin(), sounds.end(), [] (const Sound& s)
+    {
+        return s.status == SampleBank::Status::loaded || s.status == SampleBank::Status::loading;
+    });
 
     // Body: lighter when it has a sample, glowing amber while it sounds
     auto body = hasSample ? Theme::panel.brighter (0.15f) : Theme::panel;
@@ -68,24 +82,44 @@ void PadButton::paint (juce::Graphics& g)
 
     g.setFont (FontOptions (12.0f));
     g.setColour (Theme::dimText);
-    g.drawText (MidiMessage::getMidiNoteName (Pads::noteForPad (pad), true, true, 3), top, Justification::centredRight);
+    g.drawText (Pads::noteText (note), top, Justification::centredRight);
 
-    // Sample name, or what's wrong
-    String text;
-    Colour colour = Theme::text;
+    // Sample names, or what's wrong. Of two sounds, only the ones that have a sample.
+    std::vector<Sound> shown;
+    std::copy_if (sounds.begin(), sounds.end(), std::back_inserter (shown),
+                  [] (const Sound& sound) { return sound.status != SampleBank::Status::empty; });
 
-    switch (status)
+    g.setFont (FontOptions (13.0f));
+
+    if (shown.empty())
     {
-        case SampleBank::Status::empty:   text = "Drop a sample";            colour = Theme::dimText;      break;
-        case SampleBank::Status::loading: text = "Loading...";               colour = Theme::dimText;      break;
-        case SampleBank::Status::loaded:  text = sampleName;                                               break;
-        case SampleBank::Status::missing: text = "Missing:\n" + sampleName;  colour = Colour (0xffe0605a); break;
-        case SampleBank::Status::failed:  text = "Can't read:\n" + sampleName; colour = Colour (0xffe0605a); break;
+        g.setColour (Theme::dimText);
+        g.drawFittedText ("Drop a sample", area, Justification::centred, 3, 0.8f);
+        return;
     }
 
-    g.setColour (colour);
-    g.setFont (FontOptions (13.0f));
-    g.drawFittedText (text, area, Justification::centred, 3, 0.8f);
+    const int height = area.getHeight() / (int) shown.size();
+    const int maxLines = shown.size() > 1 ? 1 : 3;
+
+    for (const auto& sound : shown)
+    {
+        String text;
+        Colour colour = Theme::text;
+        const Colour errorColour (0xffe0605a);
+        const String separator (maxLines > 1 ? "\n" : " ");
+
+        switch (sound.status)
+        {
+            case SampleBank::Status::empty:   break;
+            case SampleBank::Status::loading: text = "Loading...";                            colour = Theme::dimText; break;
+            case SampleBank::Status::loaded:  text = sound.name;                                                       break;
+            case SampleBank::Status::missing: text = "Missing:" + separator + sound.name;     colour = errorColour;    break;
+            case SampleBank::Status::failed:  text = "Can't read:" + separator + sound.name;  colour = errorColour;    break;
+        }
+
+        g.setColour (colour);
+        g.drawFittedText (text, area.removeFromTop (height), Justification::centred, maxLines, 0.8f);
+    }
 }
 
 void PadButton::mouseDown (const juce::MouseEvent& e)
@@ -121,13 +155,13 @@ void PadButton::showMenu()
     SafePointer<PadButton> safeThis (this);
 
     juce::PopupMenu menu;
-    menu.addSectionHeader ("Pad " + juce::String (pad + 1));
+    menu.addSectionHeader ("Pad " + juce::String (pad + 1) + ", sound " + Sounds::bankName (bank));
     menu.addItem ("Load Sample...", [safeThis]
     {
         if (safeThis != nullptr && safeThis->onLoadRequest != nullptr)
             safeThis->onLoadRequest();
     });
-    menu.addItem ("Clear", status != SampleBank::Status::empty, false, [safeThis]
+    menu.addItem ("Clear", edited.status != SampleBank::Status::empty, false, [safeThis]
     {
         if (safeThis != nullptr && safeThis->onClear != nullptr)
             safeThis->onClear();

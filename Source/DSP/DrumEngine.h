@@ -8,10 +8,13 @@
 //==============================================================================
 // Turns MIDI notes into pad hits and mixes the playing voices.
 //
-// - Note 36 + n hits pad n (see Pads::), on any MIDI channel. Velocity sets the level.
+// - Every sound has a MIDI note (SampleBank::getNote()), on any MIDI channel. Velocity sets the level.
+// - The A sound's note is the pad's note: Pad Bank decides whether it plays the A sound, the B sound or both.
+//   A B sound with a note of its own (kits) is also played by that note, whatever Pad Bank says.
 // - Hits are one-shot: the sample plays to its end, note-off is ignored.
 // - Volume, Pan and Tune are taken when a pad is hit, so turning them never clicks a playing hit.
-// - Choke groups: a hit fades out every playing pad in the same group, including the same pad.
+// - Choke groups: a hit fades out every playing sound in the same group, including its own.
+//   The two sounds of one hit never choke each other.
 // - Events are sample-accurate within the block.
 //
 // Audio thread, apart from the constructor and prepare().
@@ -35,12 +38,14 @@ public:
 
 private:
     void handleMidiMessage (const juce::MidiMessage& message);
-    void hitPad (int pad, float velocity);
+    void handleNote (int note, float velocity);
+    void hitPad (int pad, bool playA, bool playB, float velocity);
+    void startSound (int sound, Sample::Ptr sample, float velocity);
     PadVoice& findVoiceForNewHit();
     void renderVoices (juce::AudioBuffer<float>& buffer, int startSample, int numSamples);
-    int getChokeGroup (int pad) const noexcept;
+    int getChokeGroup (int sound) const noexcept;
 
-    struct PadParameters
+    struct SoundParameters
     {
         std::atomic<float>* volume = nullptr;   // dB
         std::atomic<float>* pan    = nullptr;   // -1..1
@@ -49,7 +54,8 @@ private:
     };
 
     const SampleBank& bank;
-    std::array<PadParameters, Pads::count> padParameters;
+    std::array<SoundParameters, Sounds::count> soundParameters;
+    std::atomic<float>* padBank = nullptr;   // PadBank::Mode
     std::array<PadVoice, numVoices> voices;
     std::array<std::atomic<juce::uint32>, Pads::count> hitCounts {};
 

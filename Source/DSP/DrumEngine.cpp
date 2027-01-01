@@ -3,14 +3,16 @@
 DrumEngine::DrumEngine (juce::AudioProcessorValueTreeState& state, const SampleBank& sampleBank)
     : bank (sampleBank)
 {
-    for (int pad = 0; pad < Pads::count; ++pad)
+    for (int sound = 0; sound < Sounds::count; ++sound)
     {
-        auto& p = padParameters[(size_t) pad];
-        p.volume = getRawParameter (state, padParamID (pad, ParamID::padVolume));
-        p.pan    = getRawParameter (state, padParamID (pad, ParamID::padPan));
-        p.tune   = getRawParameter (state, padParamID (pad, ParamID::padTune));
-        p.choke  = getRawParameter (state, padParamID (pad, ParamID::padChoke));
+        auto& p = soundParameters[(size_t) sound];
+        p.volume = getRawParameter (state, soundParamID (sound, ParamID::padVolume));
+        p.pan    = getRawParameter (state, soundParamID (sound, ParamID::padPan));
+        p.tune   = getRawParameter (state, soundParamID (sound, ParamID::padTune));
+        p.choke  = getRawParameter (state, soundParamID (sound, ParamID::padChoke));
     }
+
+    padBank = getRawParameter (state, ParamID::padBank);
 }
 
 void DrumEngine::prepare (double sampleRate)
@@ -68,10 +70,7 @@ void DrumEngine::handleMidiMessage (const juce::MidiMessage& message)
 {
     if (message.isNoteOn())   // velocity 0 counts as note-off, which drums ignore
     {
-        const int pad = Pads::padForNote (message.getNoteNumber());
-
-        if (pad >= 0)
-            hitPad (pad, message.getFloatVelocity());
+        handleNote (message.getNoteNumber(), message.getFloatVelocity());
     }
     else if (message.isAllNotesOff() || message.isAllSoundOff())
     {
@@ -79,24 +78,53 @@ void DrumEngine::handleMidiMessage (const juce::MidiMessage& message)
     }
 }
 
-void DrumEngine::hitPad (int pad, float velocity)
+void DrumEngine::handleNote (int note, float velocity)
+{
+    const int mode = juce::roundToInt (padBank->load());
+
+    for (int pad = 0; pad < Pads::count; ++pad)
+    {
+        // The A note is the pad's note: Pad Bank decides what it plays. A B sound with a note of its own can always be played by it.
+        if (bank.getNote (Sounds::indexOf (pad, Sounds::bankA)) == note)
+            hitPad (pad, PadBank::plays (mode, Sounds::bankA), PadBank::plays (mode, Sounds::bankB), velocity);
+        else if (bank.getNote (Sounds::indexOf (pad, Sounds::bankB)) == note)
+            hitPad (pad, false, true, velocity);
+    }
+}
+
+void DrumEngine::hitPad (int pad, bool playA, bool playB, float velocity)
 {
     hitCounts[(size_t) pad].fetch_add (1, std::memory_order_relaxed);
 
-    auto* sample = bank.getSample (pad);
+    // Taking the references here (an atomic increment) keeps the samples alive while they play
+    std::array<Sample::Ptr, Sounds::numBanks> hitSamples;
 
-    if (sample == nullptr)
-        return;
+    if (playA)
+        hitSamples[Sounds::bankA] = bank.getSample (Sounds::indexOf (pad, Sounds::bankA));
 
-    // Choke: silence the pads in the same group (this one too, so an open hi-hat doesn't pile up)
-    const int group = getChokeGroup (pad);
+    if (playB)
+        hitSamples[Sounds::bankB] = bank.getSample (Sounds::indexOf (pad, Sounds::bankB));
 
-    if (group != ChokeGroup::off)
-        for (auto& voice : voices)
-            if (voice.isActive() && getChokeGroup (voice.getPad()) == group)
-                voice.fadeOut();
+    // Choke first, for both sounds, so that they don't choke each other. Silences the sounds in the same group
+    // (this one too, so an open hi-hat doesn't pile up).
+    for (int b = 0; b < Sounds::numBanks; ++b)
+    {
+        const int group = getChokeGroup (Sounds::indexOf (pad, b));
 
-    const auto& p = padParameters[(size_t) pad];
+        if (hitSamples[(size_t) b] != nullptr && group != ChokeGroup::off)
+            for (auto& voice : voices)
+                if (voice.isActive() && getChokeGroup (voice.getSound()) == group)
+                    voice.fadeOut();
+    }
+
+    for (int b = 0; b < Sounds::numBanks; ++b)
+        if (hitSamples[(size_t) b] != nullptr)
+            startSound (Sounds::indexOf (pad, b), std::move (hitSamples[(size_t) b]), velocity);
+}
+
+void DrumEngine::startSound (int sound, Sample::Ptr sample, float velocity)
+{
+    const auto& p = soundParameters[(size_t) sound];
     const float gain = juce::Decibels::decibelsToGain (p.volume->load(), PadVolume::minDb) * velocity;
 
     if (gain <= 0.0f)
@@ -111,8 +139,7 @@ void DrumEngine::hitPad (int pad, float velocity)
     const double increment = sample->getSampleRate() / currentSampleRate
                            * std::pow (2.0, (double) p.tune->load() / 12.0);
 
-    // Taking the reference here (an atomic increment) keeps the sample alive while it plays
-    findVoiceForNewHit().start (Sample::Ptr (sample), pad, left, right, increment, nextStartOrder++);
+    findVoiceForNewHit().start (std::move (sample), sound, left, right, increment, nextStartOrder++);
 }
 
 PadVoice& DrumEngine::findVoiceForNewHit()
@@ -145,7 +172,7 @@ void DrumEngine::renderVoices (juce::AudioBuffer<float>& buffer, int startSample
         voice.render (buffer, startSample, numSamples);
 }
 
-int DrumEngine::getChokeGroup (int pad) const noexcept
+int DrumEngine::getChokeGroup (int sound) const noexcept
 {
-    return pad >= 0 ? juce::roundToInt (padParameters[(size_t) pad].choke->load()) : ChokeGroup::off;
+    return sound >= 0 ? juce::roundToInt (soundParameters[(size_t) sound].choke->load()) : ChokeGroup::off;
 }

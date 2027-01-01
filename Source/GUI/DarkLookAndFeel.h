@@ -78,14 +78,21 @@ public:
         g.setColour (box.findColour (box.hasKeyboardFocus (true) ? ComboBox::focusedOutlineColourId : ComboBox::outlineColourId));
         g.drawRoundedRectangle (bounds, 4.0f, 1.0f);
 
-        // Small chevron, centred in the arrow area
+        drawMenuArrow (g, width, height, box.findColour (ComboBox::arrowColourId).withAlpha (box.isEnabled() ? 1.0f : 0.3f));
+    }
+
+    // Small chevron, centred in the arrow area at the right of a menu (or a button that opens one)
+    static void drawMenuArrow (juce::Graphics& g, int width, int height, juce::Colour colour)
+    {
+        using namespace juce;
+
         const auto arrowArea = Rectangle<float> ((float) (width - menuArrowWidth), 0.0f, (float) menuArrowWidth - 4.0f, (float) height);
         const auto c = arrowArea.getCentre();
         Path chevron;
         chevron.startNewSubPath (c.x - 4.0f, c.y - 2.0f);
         chevron.lineTo (c.x, c.y + 2.0f);
         chevron.lineTo (c.x + 4.0f, c.y - 2.0f);
-        g.setColour (box.findColour (ComboBox::arrowColourId).withAlpha (box.isEnabled() ? 1.0f : 0.3f));
+        g.setColour (colour);
         g.strokePath (chevron, PathStrokeType (2.0f, PathStrokeType::curved, PathStrokeType::rounded));
     }
 

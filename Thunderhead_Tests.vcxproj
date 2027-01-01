@@ -50,6 +50,7 @@
     <ClCompile Include="Tests\SampleBankTests.cpp" />
     <ClCompile Include="Tests\EngineTests.cpp" />
     <ClCompile Include="Tests\StateTests.cpp" />
+    <ClCompile Include="Tests\KitTests.cpp" />
     <ClInclude Include="Tests\TestHelpers.h" />
   </ItemGroup>
   <ItemGroup>

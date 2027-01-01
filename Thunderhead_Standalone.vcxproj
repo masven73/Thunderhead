@@ -45,6 +45,11 @@
     <ClCompile Include="JUCE\modules\juce_audio_plugin_client\juce_audio_plugin_client_Standalone.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The app icon (Resources\MakeIcon.ps1 draws it) -->
+    <ResourceCompile Include="Resources\Thunderhead.rc" />
+    <None Include="Resources\Thunderhead.ico" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="Thunderhead.vcxproj">
       <Project>{3B9E4D71-2C6A-4F58-B0E3-7A1D5C9F2E03}</Project>
     </ProjectReference>
