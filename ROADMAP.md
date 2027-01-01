@@ -5,15 +5,6 @@ Ideas for Thunderhead, roughly in the order they'd be built. Most can reuse code
 
 ## Next
 
-### Automatic builds and releases on GitHub
-Build, run the unit tests and run pluginval on every push. Pushing a version tag makes a draft release with the
-VST3 and standalone zips and their checksums.
-- From Northlight: `.github/workflows/build.yml` and `CMakeLists.txt` (reads names, codes and version from the `.props` file).
-- Also needed: the JUCE files that CMake uses, which this repository leaves out (`JUCE/CMakeLists.txt`,
-  `JUCE/modules/CMakeLists.txt`, the remaining modules and `JUCE/extras/Build`).
-- Windows only to begin with.
-- The starter kits could be added to the release as a zip of their own. Never the DR-660, 99Sounds or R-8 samples.
-
 ### Render tool
 `Thunderhead_Tests.exe --render <kit> <midi file> <out.wav>`: plays a MIDI file through a kit into a WAV file,
 to compare kits, or one kit before and after a change.
@@ -47,7 +38,9 @@ Perhaps later, as a second effect with its own send.
 
 ## Perhaps later
 
-- macOS and Linux builds: the code uses nothing Windows-only, but hasn't been built there.
+- macOS and Linux builds: the code uses nothing Windows-only, but hasn't been built there. Northlight's `build.yml`
+  and `CMakeLists.txt` have the parts for them that Thunderhead's leave out.
+- The starter kits as a zip of their own on each release. Never the DR-660, 99Sounds or R-8 samples.
 
 ## Rules for all of these
 

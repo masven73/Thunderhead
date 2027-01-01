@@ -118,6 +118,7 @@ Only share samples whose licence allows it: the starter kits are fine, the DR-66
 | `Source/GUI/DarkLookAndFeel.h` | Colours and knob drawing |
 | `Tests/` | Unit tests |
 | `Resources/` | The app icon (`Thunderhead.ico`), built into the standalone .exe by `Thunderhead.rc`, and `MakeIcon.ps1`, which draws it |
+| `CMakeLists.txt`, `.github/workflows/build.yml` | The automatic build on GitHub |
 | `ROADMAP.md` | Plans for future versions |
 | `docs/icon.png` | A preview of the icon |
 | `Tools/make_dr660_kits.py` | Makes the Boss DR-660 kits |
@@ -134,6 +135,13 @@ From the command line (Developer PowerShell for VS 2026):
     msbuild Thunderhead.slnx /m /p:Configuration=Release /p:Platform=x64
 
 JUCE (9.0.6) is included in the `JUCE` folder, so nothing else needs downloading.
+
+GitHub builds every push to `main` too (`.github/workflows/build.yml`, with CMake), runs the tests and pluginval, and
+keeps the plugin and the app as zips for 14 days: Actions > the run > Artifacts. Pushing a version tag such as `v1.0.0` makes
+a draft release with the zips and their checksums. The same build on your own PC (output in `build/`):
+
+    cmake -B build
+    cmake --build build --config Release
 
 ## Tests
 The solution also builds `bin/<Config>/Tests/Thunderhead_Tests.exe`. Run it after a change: it checks loading

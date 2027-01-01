@@ -1,6 +1,7 @@
 # Thunderhead
 
-Sample-based JUCE drum machine (VST3 + standalone) for Windows. Plain Visual Studio solution, no CMake.
+Sample-based JUCE drum machine (VST3 + standalone) for Windows. Developed with a Visual Studio solution;
+`CMakeLists.txt` is for the automatic build on GitHub (see Building).
 Sister project of Northlight (same layout, conventions and look). README.md has the user-facing guide and the file overview.
 
 ## Code structure
@@ -62,7 +63,9 @@ Async GUI callbacks (file choosers, popup menus) use `SafePointer`. Follow the e
   in `ParameterID { id, 2 }` (3 after the next release, and so on); existing ones keep their hint.
 - Version number: `JucePlugin_Version`, `JucePlugin_VersionString` and `JucePlugin_VersionCode`
   (0xMMmmpp) in `Thunderhead.props`. Bump all three, and tag the commit `vX.Y.Z`, when the user makes a release.
-  Currently 0.1.0 (unreleased).
+  Currently 0.1.0 (unreleased). Pushing the tag makes the workflow create a draft GitHub release with the zips (the tag must match
+  the version, or the build stops); then write the notes (`gh release edit vX.Y.Z --notes-file ...`) and publish it
+  (`--draft=false`) when the user says so.
 - `getTailLengthSeconds()` must cover the longest possible sound after the last note (now: the longest sample at its Tune).
 - The `SAMPLES` state stores absolute paths; missing files must keep their path (saved again unchanged).
 
@@ -82,6 +85,17 @@ MSBuild from VS 2026 (also the VS Code tasks in `.vscode/tasks.json`):
 
 Build after every change and keep it free of warnings. The standalone app must be closed before
 building, or linking the .exe fails. Output: `bin\<Config>\Standalone\Thunderhead.exe` and `bin\<Config>\VST3\`.
+
+CMake build (output in `build/`, not in git):
+- `CMakeLists.txt` takes the source files from `Source/` and `Tests/` by folder, and reads plugin name, codes, version, JUCE
+  modules and `JUCE_*` flags from `Thunderhead.props`. Change those in the props file only.
+- Locally: `cmake -B build`, then `cmake --build build --config Release` (cmake.exe is in
+  `C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\`).
+- `.github/workflows/build.yml` builds, tests and runs pluginval on Windows on each push to main (not for changes to only
+  docs or `Tools/`), pull requests, tags `v*` and runs started by hand. After a push, check that run (`gh run list`, `gh run view --log-failed`).
+  The repository is private, so runs use the account's free Actions minutes (Windows counts double).
+- `JUCE/` is JUCE 9.0.6 as released, minus `examples/`, `docs/`, the top-level text files except LICENSE.md, and `extras/` other
+  than `extras/Build` (which JUCE's CMake needs). Same copy as Northlight's. Don't edit files in it.
 
 ## Unit tests
 
