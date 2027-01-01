@@ -1,7 +1,9 @@
 // Plugin state (what a DAW project stores): parameters and sample paths round-trip, missing files survive,
+// the window's size is kept,
 // and bad data is ignored.
 
 #include "TestHelpers.h"
+#include "GUI/PadButton.h"
 
 using namespace TestHelpers;
 using Status = SampleBank::Status;
@@ -151,6 +153,67 @@ public:
 
             for (int pad1 = 0; pad1 < Pads::count; ++pad1)
                 expect (processor.samples.getStatus (Sounds::indexOf (pad1, Sounds::bankB)) == Status::empty);
+        }
+
+        beginTest ("The window scales with everything in it, keeps its proportions, and reopens at the same size");
+        {
+            ThunderheadProcessor original;
+            std::unique_ptr<juce::AudioProcessorEditor> editor (original.createEditor());
+            expect (editor->isResizable());
+            expectEquals (editor->getWidth(), 820);
+            expectEquals (editor->getHeight(), 524);
+
+            auto getPadAreas = [&]
+            {
+                std::vector<juce::Rectangle<int>> areas;
+                for (auto* pad : findComponents<PadButton> (*editor))
+                    areas.push_back (editor->getLocalArea (pad, pad->getLocalBounds()));
+                return areas;
+            };
+
+            const auto before = getPadAreas();
+            expectEquals ((int) before.size(), (int) Pads::count);
+
+            editor->setBoundsConstrained ({ 0, 0, 1640, 1048 });
+            const auto after = getPadAreas();
+
+            for (size_t i = 0; i < before.size(); ++i)
+                expect (after[i] == before[i] * 2, "pad " + juce::String ((int) i + 1));
+
+            editor->setBoundsConstrained ({ 0, 0, 5000, 5000 });   // at most 200 %
+            expectEquals (editor->getWidth(), 1640);
+            editor->setBoundsConstrained ({ 0, 0, 10, 10 });       // at least 70 %
+            expectEquals (editor->getWidth(), 574);
+            expectEquals (editor->getHeight(), 367);
+
+            editor->setBoundsConstrained ({ 0, 0, 1230, 786 });
+            editor.reset();
+            editor.reset (original.createEditor());   // closed and opened again
+            expectEquals (editor->getWidth(), 1230);
+            editor.reset();
+
+            juce::MemoryBlock data;
+            original.getStateInformation (data);
+            ThunderheadProcessor restored;
+            restored.setStateInformation (data.getData(), (int) data.getSize());
+            editor.reset (restored.createEditor());
+            expectEquals (editor->getWidth(), 1230);
+            expectEquals (editor->getHeight(), 786);
+            editor.reset();
+
+            restored.apvts.state.setProperty ("editorScale", 50.0, nullptr);   // a nonsense size
+            editor.reset (restored.createEditor());
+            expectEquals (editor->getWidth(), 1640);
+
+            // The value boxes of the knobs use the theme's colours, not JUCE's white frame
+            const auto sliders = findComponents<juce::Slider> (*editor);
+            expect (! sliders.empty());
+
+            for (auto* slider : sliders)
+                for (auto* valueBox : findComponents<juce::Label> (*slider))
+                    expect (valueBox->findColour (juce::Label::outlineColourId).isTransparent());
+
+            editor.reset();   // before its processor
         }
 
         beginTest ("Bad data changes nothing");

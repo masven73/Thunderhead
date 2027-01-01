@@ -18,6 +18,9 @@ Sister project of Northlight (same layout, conventions and look). README.md has 
   (one-shot playback with Hermite resampling for Tune and sample-rate conversion, 5 ms fade-out for choke/steal).
 - `Source/GUI/`: the editor and its components (`PadButton`, `KitMenu`, `ButtonRow`, `Knob`, `Menu`, `DarkLookAndFeel`).
   `Knob`/`Menu` have `attachTo()` so the pad panel can switch to the selected pad's parameters.
+  The editor lays everything out at a fixed design size on a canvas component and scales the canvas to the window
+  (resizable, fixed aspect ratio; the scale is the `editorScale` property of the plugin state, never in kits).
+  Add new controls to `canvas`, not to the editor itself.
 - `Resources/`: the app icon. Change the drawing in `MakeIcon.ps1` and run it
   (`powershell -ExecutionPolicy Bypass -File Resources\MakeIcon.ps1`); it writes `Thunderhead.ico`, `docs/icon.png` and
   `Source/GUI/AppIcon.h` (the editor header and title bar), which are never edited by hand.
@@ -89,7 +92,7 @@ that links the same Thunderhead library as the plugin. Tests live in `Tests/`, o
 - `EngineTests.cpp` (Engine): exact playback, sample-accurate timing, note mapping, velocity, Volume/Pan/Tune,
   sample-rate conversion, mono output, choke groups (no click), All Notes Off, 32-voice limit,
   samples replaced/cleared while playing, Gain, reported tail.
-- `StateTests.cpp` (State): parameters and sample paths round-trip, missing files survive save/load, bad data ignored.
+- `StateTests.cpp` (State): parameters and sample paths round-trip, missing files survive save/load, the window's scale and limits, bad data ignored.
 - `KitTests.cpp` (Kits): kit files round-trip, next/previous kit, relative paths, missing samples, bad files. With the environment variable
   `THUNDERHEAD_KITS` set to a folder, also loads and plays every kit in it (run after changing `Tools/make_dr660_kits.py` or `Tools/make_starter_kits.py`).
 - `TestHelpers.h`: temp folders, writing test WAV/AIFF/FLAC files, parameter setters, `render()` with hits at
@@ -116,4 +119,5 @@ pluginval is at `%USERPROFILE%\Tools\pluginval.exe`, outside the repo. If it's m
 ## Working with the user
 
 - Commit and push only when asked. `.vscode/` is in `.gitignore`; keep it out of git.
+- `ROADMAP.md` holds the plans for future versions. Remove an entry when it is built.
 - Keep README.md in step with features (one section per panel, knob ranges).

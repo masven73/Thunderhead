@@ -8,6 +8,9 @@ Sister project of [Northlight](https://github.com/masven73/Northlight), the synt
 
 ## Controls
 
+Drag the window's corner to make it bigger or smaller (70 to 200 %). Everything scales together, and a DAW project
+reopens it at the same size.
+
 ### Header
 - **Kit name**: shows the kit that is loaded (without one, the name of the samples' folder, or "Kits").
   Click it for a list of the kits in `Documents\Thunderhead\Kits` (subfolders become submenus). Loading one replaces
@@ -115,6 +118,7 @@ Only share samples whose licence allows it: the starter kits are fine, the DR-66
 | `Source/GUI/DarkLookAndFeel.h` | Colours and knob drawing |
 | `Tests/` | Unit tests |
 | `Resources/` | The app icon (`Thunderhead.ico`), built into the standalone .exe by `Thunderhead.rc`, and `MakeIcon.ps1`, which draws it |
+| `ROADMAP.md` | Plans for future versions |
 | `docs/icon.png` | A preview of the icon |
 | `Tools/make_dr660_kits.py` | Makes the Boss DR-660 kits |
 | `Tools/make_starter_kits.py` | Makes the starter kits from CC0 sample packs |

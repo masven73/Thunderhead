@@ -4,36 +4,46 @@
 namespace
 {
     constexpr float clickVelocity = 100.0f / 127.0f;   // pads clicked with the mouse
+
+    // Everything is laid out at this size, then scaled to the window
+    constexpr int designWidth = 820, designHeight = 524;
+
+    // How far the window can be scaled, and where its scale is kept (in the plugin's state, so a DAW project
+    // reopens it at the same size; kits don't carry it)
+    constexpr double minScale = 0.7, maxScale = 2.0;
+    const juce::Identifier scaleProperty ("editorScale");
 }
 
 ThunderheadEditor::ThunderheadEditor (ThunderheadProcessor& p)
     : AudioProcessorEditor (&p), drumProcessor (p)
 {
-    setLookAndFeel (&lookAndFeel);
     appIcon = juce::ImageCache::getFromMemory (AppIcon::png, (int) sizeof (AppIcon::png));
+
+    canvas.onPaint = [this] (juce::Graphics& g) { paintCanvas (g); };
+    addAndMakeVisible (canvas);
 
     // Header
     kitMenu.getCurrentKitName = [this] { return drumProcessor.samples.getKitName(); };
     kitMenu.onLoad = [this] (const juce::File& file) { loadKit (file); };
     kitMenu.onSave = [this] (const juce::File& file) { saveKit (file); };
-    addAndMakeVisible (kitMenu);
+    canvas.addAndMakeVisible (kitMenu);
 
     previousKitButton.setTooltip ("Previous kit");
     previousKitButton.onClick = [this] { kitMenu.step (-1); };
-    addAndMakeVisible (previousKitButton);
+    canvas.addAndMakeVisible (previousKitButton);
 
     nextKitButton.setTooltip ("Next kit");
     nextKitButton.onClick = [this] { kitMenu.step (1); };
-    addAndMakeVisible (nextKitButton);
+    canvas.addAndMakeVisible (nextKitButton);
 
     loadFolderButton.setTooltip ("Puts the WAV, AIFF and FLAC files of a folder on the pads, in name order.\n"
                                  "You can also drop a folder onto any pad.");
     loadFolderButton.onClick = [this] { chooseFolder(); };
-    addAndMakeVisible (loadFolderButton);
+    canvas.addAndMakeVisible (loadFolderButton);
 
     padBankSwitch.setTooltip ("Which sounds the pads play: their A sounds, their B sounds, or both at once");
     padBankSwitch.onSelect = [this] (int mode) { padBankAttachment->setValueAsCompleteGesture ((float) mode); };
-    addAndMakeVisible (padBankSwitch);
+    canvas.addAndMakeVisible (padBankSwitch);
 
     // Pads
     for (int pad = 0; pad < Pads::count; ++pad)
@@ -56,14 +66,14 @@ ThunderheadEditor::ThunderheadEditor (ThunderheadProcessor& p)
         };
         button->onFolderDropped = [this] (const juce::File& folder) { loadFolder (folder); };
 
-        addAndMakeVisible (button);
+        canvas.addAndMakeVisible (button);
         shownHitCounts[(size_t) pad] = drumProcessor.getHitCount (pad);   // don't flash old hits on opening
     }
 
     // Selected pad
     padTitle.setFont (juce::FontOptions (16.0f, juce::Font::bold));
     padTitle.setColour (juce::Label::textColourId, Theme::text);
-    addAndMakeVisible (padTitle);
+    canvas.addAndMakeVisible (padTitle);
 
     editedBankSwitch.setTooltip ("Which of the pad's two sounds the controls below are for");
     editedBankSwitch.onSelect = [this] (int bank)
@@ -71,18 +81,18 @@ ThunderheadEditor::ThunderheadEditor (ThunderheadProcessor& p)
         drumProcessor.selectedBank = bank;
         selectPad (drumProcessor.selectedPad);
     };
-    addChildComponent (editedBankSwitch);
+    canvas.addChildComponent (editedBankSwitch);
 
     sampleLabel.setColour (juce::Label::textColourId, Theme::dimText);
     sampleLabel.setMinimumHorizontalScale (0.7f);
-    addAndMakeVisible (sampleLabel);
+    canvas.addAndMakeVisible (sampleLabel);
 
     loadSampleButton.setTooltip ("Load a WAV, AIFF or FLAC file onto this pad (or drop one onto the pad)");
     loadSampleButton.onClick = [this] { chooseSampleFile (drumProcessor.selectedPad); };
-    addAndMakeVisible (loadSampleButton);
+    canvas.addAndMakeVisible (loadSampleButton);
 
     clearButton.onClick = [this] { drumProcessor.samples.clearSound (getEditedSound (drumProcessor.selectedPad)); };
-    addAndMakeVisible (clearButton);
+    canvas.addAndMakeVisible (clearButton);
 
     volumeKnob.setTooltip ("Level of this pad. Set when the pad is hit.");
     panKnob.setTooltip ("Left/right position of this pad");
@@ -90,12 +100,12 @@ ThunderheadEditor::ThunderheadEditor (ThunderheadProcessor& p)
     chokeMenu.setTooltip ("Hitting a pad silences the pads in the same group, e.g. a closed hi-hat stops the open one");
 
     for (auto* c : std::initializer_list<juce::Component*> { &volumeKnob, &panKnob, &tuneKnob, &chokeMenu })
-        addAndMakeVisible (c);
+        canvas.addAndMakeVisible (c);
 
     // Output
     gainKnob.attachTo (drumProcessor.apvts, ParamID::gain);
     gainKnob.setTooltip ("Output level of the whole drum machine");
-    addAndMakeVisible (gainKnob);
+    canvas.addAndMakeVisible (gainKnob);
 
     drumProcessor.samples.addChangeListener (this);
 
@@ -104,7 +114,23 @@ ThunderheadEditor::ThunderheadEditor (ThunderheadProcessor& p)
                                                                      [this] (float) { selectPad (drumProcessor.selectedPad); });
     selectPad (drumProcessor.selectedPad);
 
-    setSize (820, 524);
+    // Set after all children are added, so the knobs' text boxes also get the theme colours
+    setLookAndFeel (&lookAndFeel);
+
+    canvas.setBounds (0, 0, designWidth, designHeight);
+    layOutCanvas();
+
+    // Scalable window: drag the corner; the proportions stay. Starts at the size it last had.
+    // (Read first: setting the limits resizes the still empty window to the smallest size.)
+    const double scale = juce::jlimit (minScale, maxScale, (double) drumProcessor.apvts.state.getProperty (scaleProperty, 1.0));
+    setResizable (true, true);
+    setResizeLimits (juce::roundToInt (designWidth * minScale), juce::roundToInt (designHeight * minScale),
+                     juce::roundToInt (designWidth * maxScale), juce::roundToInt (designHeight * maxScale));
+    getConstrainer()->setFixedAspectRatio ((double) designWidth / (double) designHeight);
+
+    setSize (juce::roundToInt (designWidth * scale), juce::roundToInt (designHeight * scale));
+    sizeRestored = true;
+
     startTimerHz (30);
 }
 
@@ -117,13 +143,18 @@ ThunderheadEditor::~ThunderheadEditor()
 //==============================================================================
 void ThunderheadEditor::paint (juce::Graphics& g)
 {
+    g.fillAll (Theme::background);   // the canvas covers it all (this only shows while resizing)
+}
+
+void ThunderheadEditor::paintCanvas (juce::Graphics& g)
+{
     g.fillAll (Theme::background);
 
-    auto header = getLocalBounds().removeFromTop (headerHeight);
+    auto header = canvas.getLocalBounds().removeFromTop (headerHeight);
     g.setColour (Theme::header);
     g.fillRect (header);
     g.setColour (Theme::outline);
-    g.drawHorizontalLine (headerHeight - 1, 0.0f, (float) getWidth());
+    g.drawHorizontalLine (headerHeight - 1, 0.0f, (float) designWidth);
 
     // The app icon, then the name
     constexpr int iconSize = 28;
@@ -160,9 +191,20 @@ void ThunderheadEditor::drawSection (juce::Graphics& g, juce::Rectangle<int> are
     g.drawText (title.toUpperCase(), area.reduced (12, 8).removeFromTop (14), juce::Justification::centredLeft);
 }
 
+// The window was resized: scale the canvas to fit, and remember the scale
 void ThunderheadEditor::resized()
 {
-    auto area = getLocalBounds();
+    const float scale = (float) getWidth() / (float) designWidth;
+    canvas.setTransform (juce::AffineTransform::scale (scale));
+
+    if (sizeRestored)
+        drumProcessor.apvts.state.setProperty (scaleProperty, scale, nullptr);
+}
+
+// Lays out everything at the design size (once: scaling the window only changes the canvas's transform)
+void ThunderheadEditor::layOutCanvas()
+{
+    auto area = canvas.getLocalBounds();
     auto header = area.removeFromTop (headerHeight).reduced (16, 12);
 
     header.removeFromLeft (212);   // icon and title

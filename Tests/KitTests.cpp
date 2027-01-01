@@ -265,14 +265,13 @@ private:
         ButtonRow* padBankSwitch = nullptr;
         juce::Label* sampleLabel = nullptr;
 
-        for (auto* child : editor->getChildren())
-        {
-            if (auto* row = dynamic_cast<ButtonRow*> (child); row != nullptr && row->getNumChildComponents() == PadBank::count)
+        for (auto* row : findComponents<ButtonRow> (*editor))
+            if (row->getNumChildComponents() == PadBank::count)
                 padBankSwitch = row;
 
-            if (auto* label = dynamic_cast<juce::Label*> (child); label != nullptr && label->getText() == "No sample")
+        for (auto* label : findComponents<juce::Label> (*editor))
+            if (label->getText() == "No sample")
                 sampleLabel = label;
-        }
 
         expect (padBankSwitch != nullptr && sampleLabel != nullptr);
 
@@ -311,16 +310,13 @@ private:
 
         ThunderheadProcessor processor;
         const std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
-        KitMenu* menu = nullptr;
+        const auto menus = findComponents<KitMenu> (*editor);
+        expectEquals ((int) menus.size(), 1);
 
-        for (auto* child : editor->getChildren())
-            if (auto* found = dynamic_cast<KitMenu*> (child))
-                menu = found;
-
-        expect (menu != nullptr);
-
-        if (menu == nullptr)
+        if (menus.empty())
             return;
+
+        auto* menu = menus.front();
 
         expectEquals (menu->getButtonText(), juce::String ("Kits"));
 

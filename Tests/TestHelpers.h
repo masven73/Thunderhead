@@ -216,4 +216,23 @@ namespace TestHelpers
 
         return largest;
     }
+
+    //==============================================================================
+    // All components of one type in an editor (or any component), however deep they sit
+    template <typename ComponentType>
+    std::vector<ComponentType*> findComponents (juce::Component& parent)
+    {
+        std::vector<ComponentType*> found;
+
+        for (auto* child : parent.getChildren())
+        {
+            if (auto* match = dynamic_cast<ComponentType*> (child))
+                found.push_back (match);
+
+            for (auto* match : findComponents<ComponentType> (*child))
+                found.push_back (match);
+        }
+
+        return found;
+    }
 }

@@ -25,9 +25,19 @@ public:
     void parentHierarchyChanged() override;
 
 private:
+    // Everything is laid out at a fixed design size on this canvas, which is then scaled to the window:
+    // dragging the window's corner makes everything bigger or smaller together.
+    struct Canvas : public juce::Component
+    {
+        std::function<void (juce::Graphics&)> onPaint;
+        void paint (juce::Graphics& g) override { if (onPaint) onPaint (g); }
+    };
+
     void changeListenerCallback (juce::ChangeBroadcaster*) override { refreshPads(); }
     void timerCallback() override;
 
+    void layOutCanvas();
+    void paintCanvas (juce::Graphics&);
     void refreshPads();
     void selectPad (int pad);
     void chooseSampleFile (int pad);
@@ -46,6 +56,7 @@ private:
     DarkLookAndFeel lookAndFeel;   // first: must outlive all components
 
     ThunderheadProcessor& drumProcessor;
+    Canvas canvas;   // holds all the controls
     juce::TooltipWindow tooltipWindow { this, 600 };
 
     KitMenu kitMenu { Kit::getKitsFolder() };
@@ -64,11 +75,13 @@ private:
     Knob gainKnob { "Gain" };
 
     juce::Image appIcon;   // next to the title, and in the standalone window's title bar
-    juce::Rectangle<int> padSection, outputSection;   // drawn in paint()
+    juce::Rectangle<int> padSection, outputSection;   // drawn in paintCanvas()
 
     std::unique_ptr<juce::FileChooser> fileChooser;
     std::array<juce::uint32, Pads::count> shownHitCounts {};
     int pressedNote = -1;   // of the pad held down with the mouse: a kit loaded meanwhile may change the notes
+
+    bool sizeRestored = false;   // the window has its saved size: from now on, resizing saves the scale
 
     static constexpr int headerHeight = 52;
 
