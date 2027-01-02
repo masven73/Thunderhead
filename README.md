@@ -118,17 +118,6 @@ It needs [uv](https://docs.astral.sh/uv/):
 
 The kits, their samples (about 18 MB) and a credits file can be moved or shared as one folder.
 
-## Boss DR-660 kits
-`Tools/make_dr660_kits.py` makes the 32 factory kits of the Boss DR-660 from a folder with its samples and
-`DR660_kits.csv` (neither is included here). It needs Python 3:
-
-    python Tools/make_dr660_kits.py "<samples folder>" "<Documents>/Thunderhead/Kits"
-
-The pads are laid out as on the machine, with the kick at the bottom left. The DR-660 numbers its pads from the top,
-so its pad 13 is Thunderhead's pad 1. Banks and MIDI notes are the machine's own; the notes mostly follow
-General MIDI (kick 36, snare 38). The machine's own levels, tunings and pans aren't documented, so the kits
-won't sound identical to it. The 23 sounds per kit that the DR-660 only plays over MIDI are left out.
-
 ## Packing kits with their samples
 `Tools/pack_kits.py` puts kits and all samples they use into one zip file. To install it, extract the zip into
 `Documents\Thunderhead\Kits`. It needs Python 3.9 or later:
