@@ -10,6 +10,7 @@ One room for the whole kit, with a Reverb knob per sound, so the snare can have 
 - From Northlight: `DSP/Effects/Reverb.*` as it is, and most of `Tests/ReverbTests.cpp`.
 - New: the sends, and the reverb's own Size, Damping and level.
 - `getTailLengthSeconds()` must include the reverb's tail.
+- Sounds on separate outputs need a decision: the reverb on Main, or on an output of its own.
 
 ### Drive and filter per sound
 Soft saturation, and a low-, high- or band-pass filter with Cutoff and Resonance.
@@ -22,7 +23,6 @@ Perhaps later, as a second effect with its own send.
 
 ## Perhaps later
 
-- The version number in the window's header, as in Northlight, so it's easy to find for bug reports.
 - A preview picture for links to the repository.
 - macOS and Linux builds: the code uses nothing Windows-only, but hasn't been built there. Northlight's `build.yml`
   and `CMakeLists.txt` have the parts for them that Thunderhead's leave out.

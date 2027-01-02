@@ -84,8 +84,20 @@ The controls are for the sound that Pad Bank plays. In A+B, choose **A** or **B*
 - **Choke Group**: Off or 1-8 (default Off). A hit silences every sound in the same group, itself included,
   with a 5 ms fade. The two sounds of one A+B hit never silence each other. Typical use: put the closed and open hi-hat in group 1, so the closed one cuts off the open one.
 
+- **Output**: Main or Out 2-16 (default Main). Sends the sound to an output of its own, see below. Taken when the pad is hit.
+
+### Separate outputs in a DAW
+Besides its main output, the plugin has 15 more (all stereo), so a drum can have its own mixer channel with its own EQ and effects:
+1. Switch on the outputs you want in the DAW. In Cubase: the small output button on the instrument, in the VST Instruments rack
+   or in the Inspector of its track. Every output gets its own channel in the MixConsole.
+2. Choose the output for the pad with the **Output** menu. The A and B sound of a pad can go to different outputs.
+
+A sound sent to an output that is off plays on Main, so nothing goes silent by mistake. Choke groups work across outputs.
+The outputs are saved with the project but not in kits, so your mixer setup stays when you change kits.
+The standalone app has one output, so the menu is greyed out there.
+
 ### Output
-- **Gain**: -36 to +6 dB (default 0 dB), for the whole drum machine.
+- **Gain**: -36 to +6 dB (default 0 dB), for the whole drum machine, on all outputs.
 
 ## Starter kits
 `Tools/make_starter_kits.py` makes three kits from sample packs released under CC0 (free to use and share):
@@ -133,7 +145,7 @@ Run it after making kits with the scripts above, which don't level them.
 ## Files
 | File | What it does |
 |---|---|
-| `Source/Parameters.h` | Pad count and notes, A/B sounds, parameter IDs, menu lists |
+| `Source/Parameters.h` | Pad count and notes, A/B sounds, outputs, parameter IDs, menu lists |
 | `Source/PluginProcessor.*` | Parameters, audio entry point, plugin state (parameters + sample paths) |
 | `Source/DSP/DrumEngine.*` | MIDI to pad hits, voice allocation, choke groups |
 | `Source/DSP/PadVoice.h` | Plays one hit: resampling (Tune, sample rate), gain, fade-out |
@@ -200,6 +212,11 @@ Release builds link the C++ runtime in (`/MT`, set in `Thunderhead.props`), so t
 Windows PC without the Visual C++ Redistributable. Debug builds still use the runtime DLLs.
 
 ## Version history
+
+**1.1.0** (not released yet)
+- Separate outputs: every sound can go to one of 16 outputs, each a mixer channel of its own in the DAW.
+- The version number is shown in the window's header.
+- Projects and kits from 1.0.0 sound the same.
 
 **1.0.0**: first release.
 

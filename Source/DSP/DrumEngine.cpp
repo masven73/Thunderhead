@@ -10,6 +10,7 @@ DrumEngine::DrumEngine (juce::AudioProcessorValueTreeState& state, const SampleB
         p.pan    = getRawParameter (state, soundParamID (sound, ParamID::padPan));
         p.tune   = getRawParameter (state, soundParamID (sound, ParamID::padTune));
         p.choke  = getRawParameter (state, soundParamID (sound, ParamID::padChoke));
+        p.output = getRawParameter (state, soundParamID (sound, ParamID::padOutput));
     }
 
     padBank = getRawParameter (state, ParamID::padBank);
@@ -26,9 +27,8 @@ void DrumEngine::prepare (double sampleRate)
     }
 }
 
-void DrumEngine::process (juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi)
+void DrumEngine::process (const Outputs& outputs, int numSamples, const juce::MidiBuffer& midi)
 {
-    const int numSamples = buffer.getNumSamples();
     int position = 0;
 
     for (const auto metadata : midi)
@@ -37,7 +37,7 @@ void DrumEngine::process (juce::AudioBuffer<float>& buffer, const juce::MidiBuff
 
         if (eventTime > position)
         {
-            renderVoices (buffer, position, eventTime - position);
+            renderVoices (outputs, position, eventTime - position);
             position = eventTime;
         }
 
@@ -45,7 +45,7 @@ void DrumEngine::process (juce::AudioBuffer<float>& buffer, const juce::MidiBuff
     }
 
     if (position < numSamples)
-        renderVoices (buffer, position, numSamples - position);
+        renderVoices (outputs, position, numSamples - position);
 }
 
 void DrumEngine::fadeOutAll() noexcept
@@ -139,7 +139,9 @@ void DrumEngine::startSound (int sound, Sample::Ptr sample, float velocity)
     const double increment = sample->getSampleRate() / currentSampleRate
                            * std::pow (2.0, (double) p.tune->load() / 12.0);
 
-    findVoiceForNewHit().start (std::move (sample), sound, left, right, increment, nextStartOrder++);
+    const int output = juce::jlimit (0, OutputBus::count - 1, juce::roundToInt (p.output->load()));
+
+    findVoiceForNewHit().start (std::move (sample), sound, output, left, right, increment, nextStartOrder++);
 }
 
 PadVoice& DrumEngine::findVoiceForNewHit()
@@ -166,10 +168,10 @@ PadVoice& DrumEngine::findVoiceForNewHit()
     return oldestFading != nullptr ? *oldestFading : *oldest;
 }
 
-void DrumEngine::renderVoices (juce::AudioBuffer<float>& buffer, int startSample, int numSamples)
+void DrumEngine::renderVoices (const Outputs& outputs, int startSample, int numSamples)
 {
     for (auto& voice : voices)
-        voice.render (buffer, startSample, numSamples);
+        voice.render (outputs[(size_t) voice.getOutput()], startSample, numSamples);
 }
 
 int DrumEngine::getChokeGroup (int sound) const noexcept

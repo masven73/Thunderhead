@@ -26,6 +26,7 @@ public:
             setPadValue (original, 2, ParamID::padPan, 0.4f);
             setPadValue (original, 2, ParamID::padTune, -3.5f);
             setPadValue (original, 2, ParamID::padChoke, 2.0f);
+            setPadValue (original, 2, ParamID::padOutput, 7.0f);
             setValue (original, ParamID::gain, -3.0f);
             original.samples.loadFileNow (0, temp["Kick.wav"]);
             original.samples.loadFileNow (7, temp["Snare.wav"]);
@@ -46,6 +47,7 @@ public:
             }
 
             expectWithinAbsoluteError (getValue (restored, padParamID (2, ParamID::padTune)), -3.5f, 1.0e-4f);
+            expectWithinAbsoluteError (getValue (restored, padParamID (2, ParamID::padOutput)), 7.0f, 1.0e-4f);
 
             expect (restored.samples.getStatus (0) == Status::loaded);
             expect (restored.samples.getStatus (7) == Status::loaded);
@@ -144,12 +146,14 @@ public:
             notes.fill (99);
             processor.samples.setNotes (notes);
             setValue (processor, ParamID::padBank, (float) PadBank::both);
+            setValue (processor, "pad3Output", 5.0f);
             processor.setStateInformation (data.getData(), (int) data.getSize());
 
             expect (processor.samples.getFile (2) == temp["Kick.wav"]);
             expectEquals (processor.samples.getNote (2), 38);
             expectWithinAbsoluteError (getValue (processor, "pad3Volume"), -12.0f, 1.0e-3f);
             expectWithinAbsoluteError (getValue (processor, ParamID::padBank), (float) PadBank::a, 1.0e-4f);
+            expectWithinAbsoluteError (getValue (processor, "pad3Output"), (float) OutputBus::main, 1.0e-4f);   // 1.0.0 had one output
 
             for (int pad1 = 0; pad1 < Pads::count; ++pad1)
                 expect (processor.samples.getStatus (Sounds::indexOf (pad1, Sounds::bankB)) == Status::empty);

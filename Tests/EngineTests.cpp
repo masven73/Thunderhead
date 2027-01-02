@@ -364,6 +364,95 @@ public:
             expectEquals (processor.samples.getNumSamplesInMemory(), 0);
         }
 
+        beginTest ("Outputs: a sound plays on its own output when that is on, otherwise on Main");
+        {
+            ThunderheadProcessor processor;
+            prepare (processor);
+            const int snareB = Sounds::indexOf (1, Sounds::bankB);
+            processor.samples.loadFileNow (0, temp["Tone.wav"]);
+            processor.samples.loadFileNow (1, temp["Tone.wav"]);
+            processor.samples.loadFileNow (snareB, temp["Tone.wav"]);
+            processor.samples.loadFileNow (2, temp["Tone.wav"]);
+            setValue (processor, ParamID::padBank, (float) PadBank::both);
+            setValue (processor, soundParamID (1, ParamID::padOutput), 2.0f);          // Out 3
+            setValue (processor, soundParamID (snareB, ParamID::padOutput), 15.0f);    // Out 16
+            setValue (processor, soundParamID (2, ParamID::padOutput), 4.0f);          // Out 5, which stays off
+
+            // As the DAW does it: Out 3 and Out 16 switched on, Out 16 in mono
+            auto layout = processor.getBusesLayout();
+            expectEquals (layout.outputBuses.size(), (int) OutputBus::count);
+            expectEquals (processor.getTotalNumOutputChannels(), 2);   // at first only Main is on
+            layout.outputBuses.getReference (2)  = juce::AudioChannelSet::stereo();
+            layout.outputBuses.getReference (15) = juce::AudioChannelSet::mono();
+            expect (processor.setBusesLayout (layout));
+            expectEquals (processor.getTotalNumOutputChannels(), 5);
+            processor.prepareToPlay (testRate, 512);
+
+            const auto kick = render (processor, 3000, { hit (100, 0) }, 512, 5);
+            expectEquals (maxDifference (kick, 0, 100, tone, 0, 0, 2000), 0.0f);
+            expectEquals (maxDifference (kick, 1, 100, tone, 0, 0, 2000), 0.0f);
+            for (int ch = 2; ch < 5; ++ch)
+                expectEquals (peak (kick, ch), 0.0f);
+
+            const auto snare = render (processor, 3000, { hit (100, 1) }, 512, 5);
+            for (int ch = 0; ch < 2; ++ch)
+                expectEquals (peak (snare, ch), 0.0f);
+            for (int ch = 2; ch < 5; ++ch)
+                expectEquals (maxDifference (snare, ch, 100, tone, 0, 0, 2000), 0.0f);
+
+            const auto hat = render (processor, 3000, { hit (100, 2) }, 512, 5);
+            expectEquals (maxDifference (hat, 0, 100, tone, 0, 0, 2000), 0.0f);
+            for (int ch = 2; ch < 5; ++ch)
+                expectEquals (peak (hat, ch), 0.0f);
+
+            // Gain is for all outputs
+            setValue (processor, ParamID::gain, -6.0f);
+            render (processor, 4800, {}, 512, 5);
+            expectWithinAbsoluteError (peak (render (processor, 3000, { hit (0, 1) }, 512, 5), 2), peak (snare, 2) * 0.5012f, 1.0e-3f);
+            setValue (processor, ParamID::gain, 0.0f);
+
+            // Choke groups reach across outputs
+            processor.samples.loadFileNow (0, temp["Long.wav"]);
+            setPadValue (processor, 0, ParamID::padChoke, 1.0f);
+            setPadValue (processor, 1, ParamID::padChoke, 1.0f);
+            processor.prepareToPlay (testRate, 512);
+            expectEquals (peak (render (processor, 3000, { hit (0, 0), hit (1000, 1) }, 512, 5), 0, 1300), 0.0f);
+
+            // The main output can't be off, and surround isn't supported
+            layout.outputBuses.getReference (0) = juce::AudioChannelSet::disabled();
+            expect (! processor.checkBusesLayoutSupported (layout));
+            layout.outputBuses.getReference (0) = juce::AudioChannelSet::stereo();
+            layout.outputBuses.getReference (1) = juce::AudioChannelSet::create5point1();
+            expect (! processor.checkBusesLayoutSupported (layout));
+        }
+
+        beginTest ("All 16 outputs on: every pad on a channel of its own");
+        {
+            ThunderheadProcessor processor;
+            auto layout = processor.getBusesLayout();
+            for (auto& bus : layout.outputBuses)
+                bus = juce::AudioChannelSet::stereo();
+            expect (processor.setBusesLayout (layout));
+            processor.setRateAndBufferSizeDetails (testRate, 512);
+            processor.prepareToPlay (testRate, 512);
+            std::vector<Event> hits;
+
+            for (int pad = 0; pad < Pads::count; ++pad)
+            {
+                processor.samples.loadFileNow (pad, temp["Tone.wav"]);
+                setPadValue (processor, pad, ParamID::padOutput, (float) pad);
+                hits.push_back (hit (pad * 10, pad));
+            }
+
+            const auto out = render (processor, 3000, hits, 512, 32);
+
+            for (int ch = 0; ch < 32; ++ch)
+            {
+                expectEquals (maxDifference (out, ch, ch / 2 * 10, tone, 0, 0, 2000), 0.0f);
+                expectEquals (peak (out, ch, 0, ch / 2 * 10 + 1), std::abs (tone.getSample (0, 0)));
+            }
+        }
+
         beginTest ("Gain scales the output");
         {
             ThunderheadProcessor processor;

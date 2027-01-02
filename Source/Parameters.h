@@ -68,6 +68,7 @@ namespace ParamID
     inline constexpr const char* padPan    = "Pan";
     inline constexpr const char* padTune   = "Tune";
     inline constexpr const char* padChoke  = "Choke";
+    inline constexpr const char* padOutput = "Output";   // OutputBus index
 }
 
 // Full ID of a per-pad parameter, e.g. padParamID (0, ParamID::padVolume) = "pad1Volume".
@@ -92,6 +93,17 @@ namespace ChokeGroup
     enum Group { off = 0, count = 9 };   // 1..8 are groups 1..8
 
     inline const juce::StringArray names { "Off", "1", "2", "3", "4", "5", "6", "7", "8" };
+}
+
+// The plugin's outputs, each a mixer channel of its own in the DAW: the main one, and 15 that are off until the DAW
+// switches them on. A sound sent to an output that is off plays on the main one (also in the standalone app, which has no others).
+// Projects store the menu index: never reorder, only add at the end.
+namespace OutputBus
+{
+    enum Bus { main = 0, count = 16 };
+
+    inline const juce::StringArray names { "Main", "Out 2", "Out 3", "Out 4", "Out 5", "Out 6", "Out 7", "Out 8",
+                                           "Out 9", "Out 10", "Out 11", "Out 12", "Out 13", "Out 14", "Out 15", "Out 16" };
 }
 
 // Volume knob range in dB; the bottom position is silence

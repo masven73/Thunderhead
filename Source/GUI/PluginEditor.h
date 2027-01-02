@@ -71,7 +71,7 @@ private:
     ButtonRow editedBankSwitch { { "A", "B" } };   // only in A+B
     juce::TextButton loadSampleButton { "Load..." }, clearButton { "Clear" };
     Knob volumeKnob { "Volume" }, panKnob { "Pan" }, tuneKnob { "Tune" };
-    Menu chokeMenu { "Choke Group" };
+    Menu chokeMenu { "Choke Group" }, outputMenu { "Output" };
     Knob gainKnob { "Gain" };
 
     juce::Image appIcon;   // next to the title, and in the standalone window's title bar

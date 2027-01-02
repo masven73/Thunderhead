@@ -184,6 +184,7 @@ public:
         if (realKits.isNotEmpty())
             checkRealKits (juce::File (realKits));
 
+        testOutputsStay();
         testShownName();
         testPadBankSwitch();
     }
@@ -301,6 +302,17 @@ private:
 
         setValue (processor, ParamID::padBank, (float) PadBank::b);   // from the host
         expectShown (PadBank::b);
+    }
+
+    //==============================================================================
+    void testOutputsStay()
+    {
+        beginTest ("Loading a kit leaves the outputs as they are: they belong to the project's mixer");
+
+        ThunderheadProcessor processor;
+        setPadValue (processor, 0, ParamID::padOutput, 3.0f);
+        Kit().apply (processor.apvts, processor.samples);
+        expectWithinAbsoluteError (getValue (processor, padParamID (0, ParamID::padOutput)), 3.0f, 1.0e-4f);
     }
 
     //==============================================================================

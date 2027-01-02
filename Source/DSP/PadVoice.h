@@ -2,6 +2,13 @@
 
 #include "Samples/Sample.h"
 
+// Where a voice adds its sound: one output's channels for the whole block. right is nullptr for a mono output.
+struct OutputChannels
+{
+    float* left  = nullptr;
+    float* right = nullptr;
+};
+
 //==============================================================================
 // Plays one hit of a sample, once from start to end (drums ignore note-off).
 // Pitch and sample-rate conversion by stepping through the sample at `increment` frames per output frame,
@@ -19,11 +26,12 @@ public:
     }
 
     // Gains include volume, velocity and pan. The voice keeps the sample alive until it stops.
-    void start (Sample::Ptr sampleToPlay, int soundIndex, float leftGain, float rightGain,
+    void start (Sample::Ptr sampleToPlay, int soundIndex, int outputBus, float leftGain, float rightGain,
                 double framesPerOutputFrame, juce::uint32 order)
     {
         sample     = std::move (sampleToPlay);
         sound      = soundIndex;
+        output     = outputBus;
         gainL      = leftGain;
         gainR      = rightGain;
         increment  = framesPerOutputFrame;
@@ -48,10 +56,11 @@ public:
     bool isActive() const noexcept          { return sample != nullptr; }
     bool isFadingOut() const noexcept       { return fadeLeft >= 0; }
     int getSound() const noexcept           { return sound; }   // Sounds:: index
+    int getOutput() const noexcept          { return output; }  // OutputBus index
     juce::uint32 getStartOrder() const noexcept { return startOrder; }
 
-    // Adds this voice to out (mono or stereo) from startSample on
-    void render (juce::AudioBuffer<float>& out, int startSample, int numSamples) noexcept
+    // Adds this voice to out from startSample on
+    void render (const OutputChannels& out, int startSample, int numSamples) noexcept
     {
         if (! isActive())
             return;
@@ -61,8 +70,8 @@ public:
         const float* srcL = source.getReadPointer (0);
         const float* srcR = source.getReadPointer (source.getNumChannels() > 1 ? 1 : 0);
 
-        float* outL = out.getWritePointer (0, startSample);
-        float* outR = out.getNumChannels() > 1 ? out.getWritePointer (1, startSample) : nullptr;
+        float* outL = out.left + startSample;
+        float* outR = out.right != nullptr ? out.right + startSample : nullptr;
 
         for (int i = 0; i < numSamples; ++i)
         {
@@ -115,6 +124,7 @@ private:
 
     Sample::Ptr sample;
     int sound = -1;
+    int output = 0;
     float gainL = 1.0f, gainR = 1.0f;
     double position = 0.0, increment = 1.0;
     int fadeLength = 220, fadeLeft = -1;   // fadeLeft: samples left of the fade-out, -1 = not fading

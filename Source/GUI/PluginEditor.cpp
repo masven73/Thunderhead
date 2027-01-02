@@ -99,7 +99,18 @@ ThunderheadEditor::ThunderheadEditor (ThunderheadProcessor& p)
     tuneKnob.setTooltip ("Pitch in semitones. Higher also plays the sample faster (shorter), lower slower.");
     chokeMenu.setTooltip ("Hitting a pad silences the pads in the same group, e.g. a closed hi-hat stops the open one");
 
-    for (auto* c : std::initializer_list<juce::Component*> { &volumeKnob, &panKnob, &tuneKnob, &chokeMenu })
+    if (drumProcessor.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
+    {
+        outputMenu.setTooltip ("Separate outputs work in a DAW. The standalone app plays everything on its one output.");
+        outputMenu.setEnabled (false);
+    }
+    else
+    {
+        outputMenu.setTooltip ("The output this pad plays on, a mixer channel of its own in your DAW.\n"
+                               "Switch the output on in the DAW first: until then the pad plays on Main.");
+    }
+
+    for (auto* c : std::initializer_list<juce::Component*> { &volumeKnob, &panKnob, &tuneKnob, &chokeMenu, &outputMenu })
         canvas.addAndMakeVisible (c);
 
     // Output
@@ -166,7 +177,11 @@ void ThunderheadEditor::paintCanvas (juce::Graphics& g)
 
     g.setColour (Theme::accent);
     g.setFont (juce::FontOptions (22.0f, juce::Font::bold));
-    g.drawText ("THUNDERHEAD", titleArea, juce::Justification::centredLeft);
+    g.drawText ("THUNDERHEAD", titleArea.withTrimmedBottom (12), juce::Justification::centredLeft);
+
+    g.setColour (Theme::dimText);
+    g.setFont (juce::FontOptions (11.0f));
+    g.drawText ("v" JucePlugin_VersionString, titleArea.withTrimmedTop (31).withHeight (13), juce::Justification::centredLeft);
 
     drawSection (g, padSection, "Pad");
     drawSection (g, outputSection, "Output");
@@ -247,7 +262,11 @@ void ThunderheadEditor::layOutCanvas()
     panKnob.setBounds (knobs.removeFromLeft (Knob::width));
     tuneKnob.setBounds (knobs.removeFromLeft (Knob::width));
     pad.removeFromTop (8);
-    chokeMenu.setBounds (pad.removeFromTop (44).withSizeKeepingCentre (Knob::width + 40, 44));
+
+    auto menus = pad.removeFromTop (44);
+    chokeMenu.setBounds (menus.removeFromLeft (menus.getWidth() / 2 - 4));
+    menus.removeFromLeft (8);
+    outputMenu.setBounds (menus);
 
     auto output = outputSection.reduced (12, 8);
     output.removeFromTop (18);
@@ -348,6 +367,7 @@ void ThunderheadEditor::selectPad (int pad)
     panKnob.attachTo (state, soundParamID (sound, ParamID::padPan));
     tuneKnob.attachTo (state, soundParamID (sound, ParamID::padTune));
     chokeMenu.attachTo (state, soundParamID (sound, ParamID::padChoke));
+    outputMenu.attachTo (state, soundParamID (sound, ParamID::padOutput));
 
     refreshPads();
 }

@@ -2,13 +2,24 @@
 #include "GUI/PluginEditor.h"
 
 ThunderheadProcessor::ThunderheadProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+    : AudioProcessor (createBuses()),
       apvts (*this, nullptr, "PARAMETERS", createParameterLayout())
 {
     gain = getRawParameter (apvts, ParamID::gain);
 
     for (int sound = 0; sound < Sounds::count; ++sound)
         soundTune[(size_t) sound] = getRawParameter (apvts, soundParamID (sound, ParamID::padTune));
+}
+
+// The main output, and 15 more that the DAW can switch on
+juce::AudioProcessor::BusesProperties ThunderheadProcessor::createBuses()
+{
+    auto buses = BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true);
+
+    for (int bus = OutputBus::main + 1; bus < OutputBus::count; ++bus)
+        buses = buses.withOutput (OutputBus::names[bus], juce::AudioChannelSet::stereo(), false);
+
+    return buses;
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout ThunderheadProcessor::createParameterLayout()
@@ -18,6 +29,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout ThunderheadProcessor::create
 
     jassert (ChokeGroup::names.size() == ChokeGroup::count);
     jassert (PadBank::names.size() == PadBank::count);
+    jassert (OutputBus::names.size() == OutputBus::count);
 
     const auto dbAttributes = AudioParameterFloatAttributes()
         .withStringFromValueFunction ([] (float v, int) { return String (v, 1) + " dB"; });
@@ -87,6 +99,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout ThunderheadProcessor::create
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { ParamID::gain, 1 }, "Gain",
                                                        NormalisableRange<float> (-36.0f, 6.0f, 0.1f),
                                                        0.0f, dbAttributes));
+
+    // Version hint 2: added after 1.0.0. At the end of the list, as some hosts go by position.
+    auto outputs = std::make_unique<AudioProcessorParameterGroup> ("outputs", "Outputs", " | ");
+
+    for (int sound = 0; sound < Sounds::count; ++sound)
+    {
+        const auto padName = "Pad " + String (Sounds::padOf (sound) + 1) + (Sounds::bankOf (sound) == Sounds::bankB ? " B" : "");
+        outputs->addChild (std::make_unique<AudioParameterChoice> (ParameterID { soundParamID (sound, ParamID::padOutput), 2 },
+                                                                   padName + " Output", OutputBus::names, OutputBus::main));
+    }
+
+    layout.add (std::move (outputs));
     return layout;
 }
 
@@ -101,8 +125,45 @@ void ThunderheadProcessor::prepareToPlay (double sampleRate, int)
 
 bool ThunderheadProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    const auto& out = layouts.getMainOutputChannelSet();
-    return out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo();
+    auto isMonoOrStereo = [] (const juce::AudioChannelSet& set)
+    {
+        return set == juce::AudioChannelSet::mono() || set == juce::AudioChannelSet::stereo();
+    };
+
+    // The main output is always on; the others can be off
+    if (! isMonoOrStereo (layouts.getMainOutputChannelSet()))
+        return false;
+
+    for (const auto& set : layouts.outputBuses)
+        if (! set.isDisabled() && ! isMonoOrStereo (set))
+            return false;
+
+    return true;
+}
+
+// The buffer has the channels of the outputs that are on, one after the other
+DrumEngine::Outputs ThunderheadProcessor::getOutputs (juce::AudioBuffer<float>& buffer) const
+{
+    DrumEngine::Outputs outputs;
+
+    for (int bus = 0; bus < OutputBus::count; ++bus)
+    {
+        const int numChannels = getChannelCountOfBus (false, bus);
+        const int first = numChannels > 0 ? getChannelIndexInProcessBlockBuffer (false, bus, 0) : 0;
+        auto& output = outputs[(size_t) bus];
+
+        if (numChannels > 0 && first < buffer.getNumChannels())
+        {
+            output.left  = buffer.getWritePointer (first);
+            output.right = numChannels > 1 && first + 1 < buffer.getNumChannels() ? buffer.getWritePointer (first + 1) : nullptr;
+        }
+        else
+        {
+            output = outputs[OutputBus::main];   // off: plays on the main one
+        }
+    }
+
+    return outputs;
 }
 
 void ThunderheadProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -110,10 +171,15 @@ void ThunderheadProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
 
+    if (buffer.getNumChannels() == 0)
+        return;
+
     // Add the pads clicked in the editor
     keyboardState.processNextMidiBuffer (midi, 0, buffer.getNumSamples(), true);
 
-    engine.process (buffer, midi);
+    engine.process (getOutputs (buffer), buffer.getNumSamples(), midi);
+
+    // Gain is for all outputs
 
     smoothedGain.setTargetValue (juce::Decibels::decibelsToGain (gain->load()));
 

@@ -14,9 +14,12 @@ Sister project of Northlight (same layout, conventions and look). README.md has 
 - `Source/PluginProcessor`: parameter layout, the audio entry point, plugin state (APVTS state + a `SAMPLES` child with the paths).
 - `Source/Samples/`: `Sample` (one loaded file, immutable, reference counted) and `SampleBank` (per-pad samples,
   background loading on a 1-thread `ThreadPool`, folder loading, saved paths, status per sound) and `Kit` (`.thkit` files:
-  all samples, notes, per-sound settings and Pad Bank; a new per-sound parameter must be added there too).
+  all samples, notes, per-sound settings and Pad Bank; a new per-sound parameter must be added there too.
+  Gain and the Output menus are left out on purpose: they belong to the project's mixer and stay when kits change).
 - `Source/DSP/`: `DrumEngine` (MIDI → pad hits, A/B/A+B, 32 voices, choke groups, sample-accurate events) and `PadVoice`
   (one-shot playback with Hermite resampling for Tune and sample-rate conversion, 5 ms fade-out for choke/steal).
+- Outputs (`OutputBus` in `Parameters.h`): 16 stereo buses, all but Main off until the host switches them on.
+  `PluginProcessor::getOutputs()` gives the engine the channels of each, and Main's for those that are off. Never change their number or order.
 - `Source/GUI/`: the editor and its components (`PadButton`, `KitMenu`, `ButtonRow`, `Knob`, `Menu`, `DarkLookAndFeel`).
   `Knob`/`Menu` have `attachTo()` so the pad panel can switch to the selected pad's parameters.
   The editor lays everything out at a fixed design size on a canvas component and scales the canvas to the window
@@ -62,8 +65,8 @@ Async GUI callbacks (file choosers, popup menus) use `SafePointer`. Follow the e
 - Version hints: everything in the first release (1.0.0) has hint 1. After it is tagged, new parameters get hint 2
   in `ParameterID { id, 2 }` (3 after the next release, and so on); existing ones keep their hint.
 - Version number: `JucePlugin_Version`, `JucePlugin_VersionString` and `JucePlugin_VersionCode`
-  (0xMMmmpp) in `Thunderhead.props`. Bump all three, and tag the commit `vX.Y.Z`, when the user makes a release.
-  Currently 1.0.0. Pushing the tag makes the workflow create a draft GitHub release with the zips (the tag must match
+  (0xMMmmpp) in `Thunderhead.props`. Bump all three with the first new feature after a release, so the window shows which build
+  is loaded; tag the commit `vX.Y.Z` when the user makes the release. Currently 1.1.0, not released yet (latest release: 1.0.0). Pushing the tag makes the workflow create a draft GitHub release with the zips (the tag must match
   the version, or the build stops); then write the notes (`gh release edit vX.Y.Z --notes-file ...`) and publish it
   (`--draft=false`) when the user says so. Add `Starter kits.zip` from the user's `Documents\Thunderhead\Kit Packages` to the release by hand as
   `Thunderhead-X.Y.Z-Starter-Kits.zip`, and its line to `SHA256SUMS.txt`. Never the DR-660, 99Sounds or R-8 kits.
@@ -105,7 +108,7 @@ that links the same Thunderhead library as the plugin. Tests live in `Tests/`, o
 - `SampleBankTests.cpp` (category Samples): formats, stereo/other rates, missing and unreadable files, background loading,
   newest request wins, folder order/filtering, Load Folder, saved paths round-trip, freeing replaced samples.
 - `EngineTests.cpp` (Engine): exact playback, sample-accurate timing, note mapping, velocity, Volume/Pan/Tune,
-  sample-rate conversion, mono output, choke groups (no click), All Notes Off, 32-voice limit,
+  sample-rate conversion, mono output, separate outputs, choke groups (no click), All Notes Off, 32-voice limit,
   samples replaced/cleared while playing, Gain, reported tail.
 - `StateTests.cpp` (State): parameters and sample paths round-trip, missing files survive save/load, the window's scale and limits, bad data ignored.
 - `KitTests.cpp` (Kits): kit files round-trip, next/previous kit, relative paths, missing samples, bad files. With the environment variable

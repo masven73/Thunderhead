@@ -15,6 +15,7 @@
 // - Volume, Pan and Tune are taken when a pad is hit, so turning them never clicks a playing hit.
 // - Choke groups: a hit fades out every playing sound in the same group, including its own.
 //   The two sounds of one hit never choke each other.
+// - Every sound goes to the output chosen for it, also taken when the pad is hit.
 // - Events are sample-accurate within the block.
 //
 // Audio thread, apart from the constructor and prepare().
@@ -25,8 +26,11 @@ public:
 
     void prepare (double sampleRate);
 
-    // Adds the voices to buffer (mono or stereo), handling the MIDI events at their sample positions
-    void process (juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi);
+    // One per OutputBus. An output that is off has the main one's channels.
+    using Outputs = std::array<OutputChannels, OutputBus::count>;
+
+    // Adds the voices to the outputs, handling the MIDI events at their sample positions
+    void process (const Outputs& outputs, int numSamples, const juce::MidiBuffer& midi);
 
     void fadeOutAll() noexcept;
     int getNumActiveVoices() const noexcept;
@@ -42,7 +46,7 @@ private:
     void hitPad (int pad, bool playA, bool playB, float velocity);
     void startSound (int sound, Sample::Ptr sample, float velocity);
     PadVoice& findVoiceForNewHit();
-    void renderVoices (juce::AudioBuffer<float>& buffer, int startSample, int numSamples);
+    void renderVoices (const Outputs& outputs, int startSample, int numSamples);
     int getChokeGroup (int sound) const noexcept;
 
     struct SoundParameters
@@ -51,6 +55,7 @@ private:
         std::atomic<float>* pan    = nullptr;   // -1..1
         std::atomic<float>* tune   = nullptr;   // semitones
         std::atomic<float>* choke  = nullptr;   // ChokeGroup index
+        std::atomic<float>* output = nullptr;   // OutputBus index
     };
 
     const SampleBank& bank;

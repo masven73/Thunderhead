@@ -57,7 +57,10 @@ public:
     int getNumActiveVoices() const noexcept { return engine.getNumActiveVoices(); }
 
 private:
+    static BusesProperties createBuses();
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
+    DrumEngine::Outputs getOutputs (juce::AudioBuffer<float>&) const;
 
     DrumEngine engine { apvts, samples };   // after samples: destroyed first, releasing the voices' samples
 

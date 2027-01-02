@@ -5,7 +5,7 @@ Thanks for helping. Bug reports, ideas, fixes and new features are all welcome.
 ## Reporting a bug
 
 Open an [issue](https://github.com/masven73/Thunderhead/issues) and include:
-- Thunderhead's version (in the name of the zip you downloaded) and whether you use the VST3 or the standalone app;
+- Thunderhead's version (under the name in the window) and whether you use the VST3 or the standalone app;
 - your Windows version and your DAW;
 - what you did, what you expected, and what happened instead.
 
