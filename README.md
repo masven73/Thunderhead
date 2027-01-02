@@ -8,7 +8,7 @@ pan, tune and choke group. Play the A sounds, the B sounds, or both layered, and
 Load a whole folder as a kit in one go, or drop single samples onto the pads.
 Sister project of [Northlight](https://github.com/masven73/Northlight), the synth.
 
-![Thunderhead 1.0.0 with the Acoustic kit](docs/screenshot.png)
+![Thunderhead 1.1.0 with the Acoustic kit](docs/screenshot.png)
 
 ## Download
 Ready-built versions for Windows (64-bit) are on the [Releases page](https://github.com/masven73/Thunderhead/releases).
@@ -213,7 +213,7 @@ Windows PC without the Visual C++ Redistributable. Debug builds still use the ru
 
 ## Version history
 
-**1.1.0** (not released yet)
+**1.1.0**
 - Separate outputs: every sound can go to one of 16 outputs, each a mixer channel of its own in the DAW.
 - The version number is shown in the window's header.
 - Projects and kits from 1.0.0 sound the same.
