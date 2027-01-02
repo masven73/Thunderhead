@@ -27,6 +27,8 @@ The files aren't code-signed, so Windows SmartScreen may warn the first time you
 To check that a download is complete and unchanged, run `Get-FileHash <file>.zip` in PowerShell and compare the number with
 the file's line in `SHA256SUMS.txt` on the release page.
 
+Download additional kits from [Dropbox](https://www.dropbox.com/scl/fo/wm31pniqaxtm7m5944vv8/ACpBZ1VHQX0SQsSBegcqFIE?rlkey=rqvhcgtwtq9vq85gobut5mbqb&dl=0).
+
 ## Controls
 
 Drag the window's corner to make it bigger or smaller (70 to 200 %). Everything scales together, and a DAW project
