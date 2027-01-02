@@ -45,6 +45,8 @@ private:
     void loadFolder (const juce::File& folder);
     void loadKit (const juce::File& file);
     void saveKit (const juce::File& file);
+    void newKit();        // asks first when there are samples on the pads
+    void clearForNewKit();
     void showMessage (const juce::String& title, const juce::String& message);
 
     int getPadBankMode() const;                 // PadBank::Mode
@@ -78,6 +80,7 @@ private:
     juce::Rectangle<int> padSection, outputSection;   // drawn in paintCanvas()
 
     std::unique_ptr<juce::FileChooser> fileChooser;
+    juce::ScopedMessageBox newKitQuestion;   // closed with the editor
     std::array<juce::uint32, Pads::count> shownHitCounts {};
     int pressedNote = -1;   // of the pad held down with the mouse: a kit loaded meanwhile may change the notes
 

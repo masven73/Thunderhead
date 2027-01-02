@@ -9,6 +9,11 @@
 #include "GUI/KitMenu.h"
 #include "Samples/Kit.h"
 
+namespace juce::detail
+{
+    bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages);   // in juce_events, without a public header
+}
+
 using namespace TestHelpers;
 using Status = SampleBank::Status;
 
@@ -185,6 +190,7 @@ public:
             checkRealKits (juce::File (realKits));
 
         testOutputsStay();
+        testNewKit();
         testShownName();
         testPadBankSwitch();
     }
@@ -302,6 +308,132 @@ private:
 
         setValue (processor, ParamID::padBank, (float) PadBank::b);   // from the host
         expectShown (PadBank::b);
+    }
+
+    //==============================================================================
+    static juce::AlertWindow* getQuestion()
+    {
+        return dynamic_cast<juce::AlertWindow*> (juce::ModalComponentManager::getInstance()->getModalComponent (0));
+    }
+
+    // Message boxes and button clicks go through the message queue, which doesn't run by itself here
+    static bool runMessagesUntil (const std::function<bool()>& isDone)
+    {
+        const auto timeout = juce::Time::getMillisecondCounter() + 5000;
+
+        while (! isDone())
+        {
+            if (juce::Time::getMillisecondCounter() > timeout)
+                return false;
+
+            if (! juce::detail::dispatchNextMessageOnSystemQueue (true))
+                juce::Thread::sleep (1);
+        }
+
+        return true;
+    }
+
+    static bool pressInQuestion (const juce::String& buttonText)
+    {
+        if (! runMessagesUntil ([] { return getQuestion() != nullptr; }))
+            return false;
+
+        for (auto* button : findComponents<juce::TextButton> (*getQuestion()))
+        {
+            if (button->getButtonText() == buttonText)
+            {
+                button->triggerClick();
+
+                if (! runMessagesUntil ([] { return getQuestion() == nullptr; }))
+                    return false;
+
+                // The answer arrives in a message after the question has closed
+                return runMessagesUntil ([] { return ! juce::detail::dispatchNextMessageOnSystemQueue (true); });
+            }
+        }
+
+        return false;
+    }
+
+    void testNewKit()
+    {
+        beginTest ("New Kit empties all pads and resets their settings, and asks first when there are samples");
+
+        TempFolder temp;
+        writeWav (temp["Kick.wav"], makeTone (500));
+        const int snareB = Sounds::indexOf (1, Sounds::bankB);
+        ThunderheadProcessor processor;
+        auto& bank = processor.samples;
+        std::unique_ptr<juce::AudioProcessorEditor> editor (processor.createEditor());
+        const auto menus = findComponents<KitMenu> (*editor);
+        expectEquals ((int) menus.size(), 1);
+
+        if (menus.empty())
+            return;
+
+        auto changeSettings = [&]
+        {
+            SampleBank::Notes notes;
+            notes.fill (-1);
+            notes[0] = 90;
+            bank.setNotes (notes);
+            bank.setKitName ("Old Kit");
+            setValue (processor, ParamID::padBank, (float) PadBank::both);
+            setValue (processor, ParamID::gain, -5.0f);
+
+            for (int sound : { 0, snareB })
+            {
+                setValue (processor, soundParamID (sound, ParamID::padVolume), -9.0f);
+                setValue (processor, soundParamID (sound, ParamID::padPan), 0.5f);
+                setValue (processor, soundParamID (sound, ParamID::padTune), 4.0f);
+                setValue (processor, soundParamID (sound, ParamID::padChoke), 2.0f);
+                setValue (processor, soundParamID (sound, ParamID::padOutput), 3.0f);
+            }
+        };
+
+        // No samples: at once
+        changeSettings();
+        menus.front()->onNew();
+
+        for (int sound : { 0, snareB })
+        {
+            for (auto* suffix : { ParamID::padVolume, ParamID::padPan, ParamID::padTune, ParamID::padChoke })
+                expectWithinAbsoluteError (getValue (processor, soundParamID (sound, suffix)), 0.0f, 1.0e-4f, suffix);
+
+            expectWithinAbsoluteError (getValue (processor, soundParamID (sound, ParamID::padOutput)), 3.0f, 1.0e-4f);   // stays
+        }
+
+        expectEquals (bank.getNote (0), Pads::defaultNote (0));
+        expectWithinAbsoluteError (getValue (processor, ParamID::padBank), (float) PadBank::a, 1.0e-4f);
+        expectWithinAbsoluteError (getValue (processor, ParamID::gain), -5.0f, 0.06f);   // stays
+        expectEquals (menus.front()->getButtonText(), juce::String ("New Kit"));
+
+        // With a sample, even one on a B sound that isn't shown: asks, and changes nothing until the answer
+        changeSettings();
+        setValue (processor, ParamID::padBank, (float) PadBank::a);
+        bank.loadFileNow (snareB, temp["Kick.wav"]);
+        auto isEmpty = [&] (int sound) { return bank.getStatus (sound) == SampleBank::Status::empty; };
+
+        menus.front()->onNew();
+        expect (pressInQuestion ("Cancel"));
+        expect (! isEmpty (snareB));
+        expectEquals (bank.getKitName(), juce::String ("Old Kit"));
+        expectWithinAbsoluteError (getValue (processor, soundParamID (snareB, ParamID::padVolume)), -9.0f, 0.06f);
+
+        bank.loadFileNow (0, temp["Kick.wav"]);
+        menus.front()->onNew();
+        expect (pressInQuestion ("Empty Pads"));
+        expect (isEmpty (0) && isEmpty (snareB));
+        expectEquals (bank.getKitName(), juce::String ("New Kit"));
+        expectWithinAbsoluteError (getValue (processor, soundParamID (snareB, ParamID::padVolume)), 0.0f, 1.0e-4f);
+
+        // Closing the window closes the question
+        bank.loadFileNow (0, temp["Kick.wav"]);
+        menus.front()->onNew();
+        expect (runMessagesUntil ([] { return getQuestion() != nullptr; }));
+        editor.reset();
+        expect (runMessagesUntil ([] { return getQuestion() == nullptr; }));
+        expect (! isEmpty (0));
     }
 
     //==============================================================================

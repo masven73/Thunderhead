@@ -36,6 +36,8 @@ reopens it at the same size.
 - **Kit name**: shows the kit that is loaded (without one, the name of the samples' folder, or "Kits").
   Click it for a list of the kits in `Documents\Thunderhead\Kits` (subfolders become submenus). Loading one replaces
   the samples, settings and notes of all pads, and Pad Bank; the output Gain stays. Below the list:
+  - **New Kit**: empties all pads, A and B, for a kit of your own: resets Volume, Pan, Tune and Choke Group, the notes to 36-51
+    and Pad Bank to A. Gain and the outputs stay. Asks first if there are samples on the pads. Nothing on disk is touched.
   - **Open Kit...**: opens a kit file from anywhere on disk.
   - **Save Kit As...**: saves the pads as a kit file (`.thkit`). It stores where the samples are, not the audio.
     Samples in the kit's own folder (or below it) are found again when that folder is moved as a whole.
@@ -215,6 +217,7 @@ Windows PC without the Visual C++ Redistributable. Debug builds still use the ru
 
 **1.1.0**
 - Separate outputs: every sound can go to one of 16 outputs, each a mixer channel of its own in the DAW.
+- New Kit, in the kit menu: empties all pads to start a kit of your own.
 - The version number is shown in the window's header.
 - Projects and kits from 1.0.0 sound the same.
 

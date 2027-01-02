@@ -5,11 +5,11 @@
 
 //==============================================================================
 // Button that shows the name of the kit and opens the list of kits: the kit files in the kits folder (subfolders become submenus),
-// then Open Kit... and Save Kit As... for kits anywhere on disk.
+// then New Kit, and Open Kit... and Save Kit As... for kits anywhere on disk.
 //
 // step() goes to the next or previous kit of the list, for the < and > buttons beside it.
 //
-// It only reports what was chosen through the callbacks; the editor loads and saves.
+// It only reports what was chosen through the callbacks; the editor loads, saves and empties the pads.
 class KitMenu : public juce::TextButton
 {
 public:
@@ -25,6 +25,7 @@ public:
     void paintButton (juce::Graphics&, bool isHighlighted, bool isDown) override;
 
     std::function<void (const juce::File&)> onLoad, onSave;
+    std::function<void()> onNew;
     std::function<juce::String()> getCurrentKitName;   // ticked in the menu, and the suggested name when saving
 
 private:

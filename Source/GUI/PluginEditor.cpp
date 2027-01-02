@@ -5,6 +5,8 @@ namespace
 {
     constexpr float clickVelocity = 100.0f / 127.0f;   // pads clicked with the mouse
 
+    constexpr int cancel = 0, emptyPads = 1;   // answers to the New Kit question
+
     // Everything is laid out at this size, then scaled to the window
     constexpr int designWidth = 820, designHeight = 524;
 
@@ -26,6 +28,7 @@ ThunderheadEditor::ThunderheadEditor (ThunderheadProcessor& p)
     kitMenu.getCurrentKitName = [this] { return drumProcessor.samples.getKitName(); };
     kitMenu.onLoad = [this] (const juce::File& file) { loadKit (file); };
     kitMenu.onSave = [this] (const juce::File& file) { saveKit (file); };
+    kitMenu.onNew  = [this] { newKit(); };
     canvas.addAndMakeVisible (kitMenu);
 
     previousKitButton.setTooltip ("Previous kit");
@@ -458,6 +461,43 @@ void ThunderheadEditor::saveKit (const juce::File& file)
         drumProcessor.samples.setKitName (file.getFileNameWithoutExtension());
     else
         showMessage ("Can't save the kit", "Couldn't write to\n" + file.getFullPathName());
+}
+
+void ThunderheadEditor::newKit()
+{
+    bool anySamples = false;
+
+    for (int sound = 0; sound < Sounds::count; ++sound)
+        anySamples = anySamples || drumProcessor.samples.getStatus (sound) != SampleBank::Status::empty;
+
+    if (! anySamples)
+    {
+        clearForNewKit();
+        return;
+    }
+
+    newKitQuestion = juce::AlertWindow::showScopedAsync (juce::MessageBoxOptions()
+                                                             .withIconType (juce::MessageBoxIconType::QuestionIcon)
+                                                             .withTitle ("New Kit")
+                                                             .withMessage ("Empty all pads, A and B, and reset their settings?\n"
+                                                                           "Changes you haven't saved as a kit are lost. "
+                                                                           "Kit files and samples on disk aren't touched.")
+                                                             .withButton ("Empty Pads", emptyPads)
+                                                             .withButton ("Cancel", cancel)
+                                                             .withAssociatedComponent (this),
+                                                         [this] (int result)
+                                                         {
+                                                             if (result == emptyPads)
+                                                                 clearForNewKit();
+                                                         });
+}
+
+void ThunderheadEditor::clearForNewKit()
+{
+    Kit emptyKit;   // no samples, default settings and notes, Pad Bank A
+    emptyKit.name = "New Kit";
+    emptyKit.apply (drumProcessor.apvts, drumProcessor.samples);
+    refreshPads();
 }
 
 void ThunderheadEditor::showMessage (const juce::String& title, const juce::String& message)

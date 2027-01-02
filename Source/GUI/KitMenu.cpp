@@ -109,6 +109,7 @@ void KitMenu::showMenu()
     SafePointer<KitMenu> safeThis (this);
 
     menu.addSeparator();
+    menu.addItem ("New Kit",        [safeThis] { if (safeThis != nullptr && safeThis->onNew != nullptr) safeThis->onNew(); });
     menu.addItem ("Open Kit...",    [safeThis] { if (safeThis != nullptr) safeThis->chooseFileToOpen(); });
     menu.addItem ("Save Kit As...", [safeThis] { if (safeThis != nullptr) safeThis->chooseFileToSave(); });
 
